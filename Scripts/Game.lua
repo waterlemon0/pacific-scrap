@@ -10,7 +10,9 @@ dofile( "$CONTENT_DATA/Scripts/survival_patches.lua" )
 -- Travel uses sm.portal, the same thing the survival elevators use, so the
 -- car (and anyone on it) comes along. The launch pad stays put; each run
 -- gets a fresh portal from it to a random landing spot.
-Game = class( SurvivalGame )
+-- A hot reload can reuse cached dofiles. Keep the methods installed by
+-- Story.lua, JunctionMap.lua and the other extensions in that case.
+Game = Game or class( SurvivalGame )
 
 local WORLD_SCRIPT = "$CONTENT_DATA/Scripts/DriveWorld.lua"
 local PAD_PORTAL_HALF_SIZE = sm.vec3.new( 6.0, 6.0, 4.0 )     -- 12m x 12m x 8m launch pad
@@ -626,7 +628,7 @@ function Game.sv_recoverVehicles( self )
 	local exit = self:sv_returnGround()
 	local gx, gy = CellOf( exit )
 	local handle = self.sv.saved.overworld:loadCellWithHandle( gx, gy )
-	self:sv_releaseLater( 40 * 15, handle, nil )
+	self:sv_releaseLater( 40 * 25, handle, nil )
 	sm.event.sendToWorld( zone, "sv_e_findRecoverables" )
 end
 
@@ -651,7 +653,7 @@ function Game.sv_towForLostPlayers( self )
 			elseif world == garage and run.wasInZone[key] and not run.towedFor[key] then
 				run.towedFor[key] = true
 				local gx, gy = CellOf( self:sv_returnGround() )
-				self:sv_releaseLater( 40 * 15, garage:loadCellWithHandle( gx, gy ), nil )
+				self:sv_releaseLater( 40 * 25, garage:loadCellWithHandle( gx, gy ), nil )
 				sm.event.sendToWorld( zone, "sv_e_findRecoverables", { player = key } )
 				sm.log.info( "[PacificScrap]", player.name, "left the run early: towing their things home" )
 			end
@@ -665,7 +667,7 @@ local CAR_MIN_SHAPES = 6 -- a towed creation this big counts as a car
 -- Creations ({ center, half, bottom, shapes }) moved from the zone to the
 -- garage exit, each through its own portal, side by side. firstSlot: 1 = the
 -- exit spot itself, 2 on = beside it (a gateway return's car takes the spot).
-function Game.sv_towToGarage( self, zone, items, firstSlot )
+function Game.sv_towToGarage( self, zone, items, firstSlot, onCarTow )
 	local floor = self:sv_exitFloor()
 	local exitDir = JunctionOpening( GARAGE_EXIT )
 	local side = sm.vec3.new( -exitDir.y, exitDir.x, 0 )
@@ -676,9 +678,35 @@ function Game.sv_towToGarage( self, zone, items, firstSlot )
 		local portal = sm.portal.createPortal( item.half )
 		portal:setOpeningA( item.center, sm.quat.identity(), zone )
 		portal:setOpeningB( out, sm.quat.identity(), self.sv.saved.overworld )
-		self:sv_after( 3, function() if sm.exists( portal ) then portal:transferAToB() end end )
-		self:sv_releaseLater( 60, nil, portal )
+		-- (one after another, not all at once: something in two of the boxes
+		-- goes with the first, so it isn't moved twice and copied)
+		local report = ( item.shapes or 0 ) >= CAR_MIN_SHAPES and onCarTow or nil
+		self:sv_after( 3 + ( n - 1 ) * 4, function() self:sv_towTransfer( portal, 0, report ) end )
 	end
+end
+
+-- A tow portal goes once it has something in it. In a big save the zone's
+-- cells are slow to load back in and a portal can see nothing yet (a player's
+-- tow once moved nothing at all, seven empty portals): it looks again every
+-- second, up to TOW_TRIES times.
+local TOW_TRIES = 8
+function Game.sv_towTransfer( self, portal, tries, report )
+	if not sm.exists( portal ) then
+		if report then report( false ) end
+		return
+	end
+	local ready = #portal:getContentsA() > 0
+	if not ready and tries < TOW_TRIES then
+		self:sv_after( 40, function() self:sv_towTransfer( portal, tries + 1, report ) end )
+		return
+	end
+	if ready then
+		portal:transferAToB()
+	else
+		sm.log.warning( "[PacificScrap] Tow portal still empty after", tries, "retries" )
+	end
+	self:sv_releaseLater( 60, nil, portal )
+	if report then report( ready ) end
 end
 
 -- A creation as something to tow: the box round all its bodies (marked in seen)
@@ -699,7 +727,7 @@ local function TowItem( body, seen )
 end
 
 function Game.sv_e_recoverFound( self, params )
-	local zone = self.sv.saved.zone
+	local zone = params.zone or self.sv.saved.zone
 	-- One player's things while the run goes on (sv_towForLostPlayers): beside
 	-- the exit spot, out of the way of the others' return
 	if params.partial then
@@ -712,19 +740,19 @@ function Game.sv_e_recoverFound( self, params )
 		end
 		return
 	end
-	self:sv_towToGarage( zone, params.items, 1 )
-	if #( params.items or {} ) > 0 then
-		sm.log.info( "[PacificScrap] Towed home:", #params.items, "creations" )
-	end
-	-- No car among them (a car: a creation of CAR_MIN_SHAPES parts or more): the
-	-- Friendly Dumpster gives a car starter kit (DUMPSTER_CAR_KIT)
-	local car = false
+	-- Finding a car doesn't guarantee its portal ever loads. Offer one kit
+	-- if there were no cars or every car portal timed out.
+	local pending = 0
 	for _, item in ipairs( params.items or {} ) do
-		if ( item.shapes or 0 ) >= CAR_MIN_SHAPES then car = true end
+		if ( item.shapes or 0 ) >= CAR_MIN_SHAPES then pending = pending + 1 end
 	end
-	if not car then
-		self:sv_carKitPending()
-	end
+	local found = false
+	self:sv_towToGarage( zone, params.items, 1, function( ready )
+		found = found or ready
+		pending = pending - 1
+		if pending == 0 and not found then self:sv_carKitPending() end
+	end )
+	if pending == 0 then self:sv_carKitPending() end
 end
 
 -- No car came home (a failed run, or an escape on foot): the Friendly Dumpster
@@ -737,13 +765,13 @@ function Game.sv_carKitPending( self )
 end
 
 -- Towing found a car on a lift (ZoneWorld.sv_stepRecover): the lift goes so
--- the car drops and can be towed. params.player: only that player's (mid-run,
+-- the car drops and can be towed. params.players: only those players' (mid-run,
 -- sv_towForLostPlayers); else everyone's (a failed run: lifts can't be asked
 -- where they are, so one placed in the garage is taken away too: whatever's
 -- on it just drops where it is)
 function Game.sv_e_dropLifts( self, params )
 	for _, player in ipairs( sm.player.getAllPlayers() ) do
-		if not params.player or tostring( player.id ) == params.player then
+		if not params.players or params.players[tostring( player.id )] then
 			local ok = pcall( sm.player.removeLift, player )
 			sm.log.info( "[PacificScrap] Towing: took", player.name, "'s lift away so the car on it drops", ok and "" or "(failed)" )
 		end
@@ -938,6 +966,7 @@ end
 -- abandoned = the run ended without going through the gateway (death, /home),
 -- so the handles and portal the return would have cleaned up are released here
 function Game.sv_endRun( self, abandoned )
+	self.sv.jmChoice = nil
 	local run = self.sv.run
 	if abandoned then
 		self:sv_recoverVehicles()
@@ -1061,6 +1090,9 @@ function Game.sv_depart( self, player )
 	end
 
 	local garage = self.sv.saved.overworld
+	-- /depart can start a run while the pad's travel menu is still open.
+	-- A garage choice left here would block every zone exit.
+	self.sv.jmChoice = nil
 	self.sv.run = { state = "departing" }
 	run = self.sv.run
 

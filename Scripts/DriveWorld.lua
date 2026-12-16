@@ -938,6 +938,7 @@ function ZoneWorld.sv_startTrip( self, trip )
 	end
 	saved.tripCells = {}
 	saved.spots = nil -- (where players were, for towing: this trip's only)
+	self.sv.lastCars = nil -- (the cars they drove, followed for towing: this trip's only)
 	saved.entryJunction = nil
 	-- Retired after an earlier trip: awake again
 	if saved.retired then
@@ -951,7 +952,7 @@ function ZoneWorld.sv_startTrip( self, trip )
 	self.sv.storm = nil
 	self.sv.collapseTick = nil
 	self.sv.arrivals = {}
-	self.sv.recover = nil
+	self:sv_releaseRecovery()
 	self:sv_setTripPublicData()
 	self.storage:save( saved )
 	-- Cells loaded already: their turn now (nobody's here yet, so no robots)
@@ -1332,13 +1333,24 @@ function ZoneWorld.sv_trackSpots( self )
 			end
 			local ok, seat = pcall( function() return character:getLockingInteractable() end )
 			if ok and seat and sm.exists( seat ) and seat.shape.body:isDynamic() then
-				local car = seat.shape.body.worldPosition
-				if not spot.vehicle or ( spot.vehicle - car ):length() > 5 then
-					spot.vehicle = car
-					changed = true
-				end
+				self.sv.lastCars = self.sv.lastCars or {}
+				self.sv.lastCars[key] = seat.shape.body
 			end
 			spots[key] = spot
+		end
+	end
+	-- The last car each player drove, followed wherever it goes while it's
+	-- loaded, driver in it or not (thrown out and the car carried off by a
+	-- tornado, say). Not saved: after a reload it's where it was last seen.
+	for key, body in pairs( self.sv.lastCars or {} ) do
+		if sm.exists( body ) and body:getWorld() == self.world then
+			local spot = spots[key] or {}
+			local car = body.worldPosition
+			if not spot.vehicle or ( spot.vehicle - car ):length() > 5 then
+				spot.vehicle = car
+				spots[key] = spot
+				changed = true
+			end
 		end
 	end
 	-- Cars with an ARC Device on them, wherever their driver is (towed home
@@ -1369,15 +1381,26 @@ end
 local RECOVER_RADIUS = 30
 local RECOVER_KEEP_NEAR = 20 -- (metres from a player still in the zone)
 function ZoneWorld.sv_e_findRecoverables( self, params )
+	-- Several players can respawn in the same tick. Combine pending searches
+	-- so no player's spots get overwritten. A full tow includes everyone.
+	local previous = self.sv.recover
 	local only = params and params.player
+	local players = only and { [only] = true }
+	if previous and previous.findTick and players then
+		if previous.partial then
+			for key in pairs( previous.players ) do players[key] = true end
+		else
+			players = nil
+		end
+	end
 	local spots = {}
 	for key, spot in pairs( self.sv.saved.spots or {} ) do
-		if not only or key == only then
+		if not players or players[key] then
 			if spot.vehicle then spots[#spots + 1] = spot.vehicle end
 			if spot.player then spots[#spots + 1] = spot.player end
 		end
 	end
-	local handles, loaded = {}, {}
+	local handles, loaded = previous and previous.handles or {}, previous and previous.loaded or {}
 	for _, p in ipairs( spots ) do
 		local cx, cy = math.floor( p.x / 64 ), math.floor( p.y / 64 )
 		for y = cy - 1, cy + 1 do
@@ -1389,8 +1412,21 @@ function ZoneWorld.sv_e_findRecoverables( self, params )
 			end
 		end
 	end
-	self.sv.recover = { spots = spots, handles = handles, findTick = sm.game.getCurrentTick() + 80, releaseTick = sm.game.getCurrentTick() + 40 * 12, partial = only ~= nil, player = only }
+	local tick = sm.game.getCurrentTick()
+	self.sv.recover = {
+		spots = spots, handles = handles, loaded = loaded,
+		findTick = tick + 80, releaseTick = tick + 40 * 25,
+		partial = players ~= nil, players = players, tries = 0
+	}
 end
+
+-- The cells round the spots load back in when the tow starts (nobody's in the
+-- zone any more, so they'd unloaded). In a big save that can take a while: a
+-- car still loading isn't there yet. So with no car found it looks again,
+-- every RECOVER_RETRY_TICKS, up to RECOVER_TRIES times.
+local RECOVER_RETRY_TICKS = 80
+local RECOVER_TRIES = 6
+local RECOVER_CAR_SHAPES = 6 -- (a creation this big is a car, as Game's CAR_MIN_SHAPES)
 
 function ZoneWorld.sv_stepRecover( self )
 	local recover = self.sv.recover
@@ -1421,7 +1457,7 @@ function ZoneWorld.sv_stepRecover( self )
 			recover.liftsDropped = true
 			recover.findTick = tick + 40
 			recover.releaseTick = math.max( recover.releaseTick, tick + 40 * 12 )
-			sm.event.sendToGame( "sv_e_dropLifts", { player = recover.player } )
+			sm.event.sendToGame( "sv_e_dropLifts", { players = recover.players } )
 			return
 		end
 		for _, body in ipairs( sm.body.getAllBodies( self.world ) ) do
@@ -1451,9 +1487,27 @@ function ZoneWorld.sv_stepRecover( self )
 				end
 			end
 		end
-		sm.event.sendToGame( "sv_e_recoverFound", { items = items, partial = recover.partial } )
+		local car = false
+		for _, item in ipairs( items ) do
+			if item.shapes >= RECOVER_CAR_SHAPES then car = true end
+		end
+		recover.tries = recover.tries + 1
+		if not car and recover.tries < RECOVER_TRIES then
+			recover.findTick = tick + RECOVER_RETRY_TICKS
+			recover.releaseTick = math.max( recover.releaseTick, tick + RECOVER_RETRY_TICKS + 40 * 10 )
+			return
+		end
+		if recover.tries > 1 then
+			sm.log.info( "[PacificScrap] Towing: looked", recover.tries, "times while the zone loaded back in", car and "(found a car)" or "(no car)" )
+		end
+		sm.event.sendToGame( "sv_e_recoverFound", { items = items, partial = recover.partial, zone = self.world } )
 	end
-	if tick >= recover.releaseTick then
+	if tick >= recover.releaseTick then self:sv_releaseRecovery() end
+end
+
+function ZoneWorld.sv_releaseRecovery( self )
+	local recover = self.sv.recover
+	if recover then
 		for _, handle in ipairs( recover.handles ) do
 			pcall( function() handle:release() end )
 		end
@@ -1474,6 +1528,7 @@ function ZoneWorld.sv_e_retire( self )
 	if g_currentZone and g_currentZone.id == self.world.id then
 		return
 	end
+	self:sv_releaseRecovery()
 	if not self.sv.saved.retired then
 		self.sv.saved.retired = true
 		self.storage:save( self.sv.saved )

@@ -156,6 +156,13 @@ up when the crossing starts and sent in the same moment as the player
 its area has unloaded and it's gone. Towed cars (failed run) land there too, spaced sideways. See
 [storm-and-gateway.md](storm-and-gateway.md).
 
+Recovery tracks the last car each player drove while it stays loaded.
+Overlapping searches share last known positions and cell handles.
+If no car is visible yet, recovery checks up to six times at two-second
+intervals. Each empty tow portal retries for up to eight seconds. After a
+failed run the dumpster offers a replacement kit if no car was found or
+all car portals stayed empty.
+
 ## Anchors come home as energy
 
 Energy anchors can't stay anchors in the garage. Every 2 seconds

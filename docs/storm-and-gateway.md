@@ -104,7 +104,7 @@ The effects live where they apply. Search for `HasCondition(` to find them:
 1. **Insert anchors**: carry an energy anchor (Survival's carry system, like
    the battery) and click the device. The click hook is in
    `survival_patches.lua` (`PatchedTryInsert`). Anchors sit in its container.
-2. **Activate**: wire a button or switch to it. When its parent turns on,
+2. **Activate**: use the charged device directly or turn on a wired button or switch.
    `sv_activate` checks it holds at least the **gateway cost** (`GatewayCost(depth)`
    = `JUNCTION_COST_BASE + (depth−1) × JUNCTION_COST_STEP`).
 3. It asks the game (`sv_e_arcRequestCharge`). `Game.sv_whyNoGateway` refuses

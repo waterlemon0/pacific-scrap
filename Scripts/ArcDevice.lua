@@ -3,9 +3,9 @@ dofile( "$CONTENT_DATA/Scripts/layouts.lua" )
 -- ARC Device: a part you mount on your car.
 --   Power it up: carry an energy anchor to it and click it to insert, like the
 --   battery holder at the mining hub (E works too). Anchors sit in its slots.
---   Activate it: wire a button or switch to it. With enough anchors (the gateway
+--   Activate it directly or wire a button or switch to it. With enough anchors (the gateway
 --   cost of the junction you're in, see GatewayCost in layouts.lua)
---   inside, turning that on charges it up for ARC_CHARGE_SECONDS, then it blasts
+--   inside, activating it charges it up for ARC_CHARGE_SECONDS, then it blasts
 --   and opens a gateway out in the zone. The anchors stay in it (as in Pacific
 --   Drive): back at the garage every anchor that came home is banked into the
 --   Fabricator (GarageWorld.sv_bankAnchors).
@@ -243,22 +243,35 @@ local function LocalCarryingAnchor()
 	return false
 end
 
+-- Direct use is a fallback if the switch is lost. The server still checks
+-- the anchor count and asks Game whether a gateway can open here.
+function ArcDevice.sv_n_activate( self, _, player )
+	local character = player.character
+	if not character or not sm.exists( character ) or character:getWorld() ~= self.shape.body:getWorld() then return end
+	if ( character.worldPosition - self.shape.worldPosition ):length() > 7 then return end
+	self:sv_activate()
+end
+
 function ArcDevice.client_canInteract( self, character )
 	local status = "Anchors: " .. self.cl.anchors .. "/" .. self.cl.cost
-	if LocalCarryingAnchor() then
+	local carrying = LocalCarryingAnchor()
+	if carrying then
 		sm.gui.setInteractionText( "", sm.gui.getKeyBinding( "Use", true ), "Insert energy anchor" )
 	elseif self.cl.anchors >= self.cl.cost then
-		sm.gui.setInteractionText( "Charged - connect a button or switch to open a gateway" )
+		sm.gui.setInteractionText( "", sm.gui.getKeyBinding( "Use", true ), "Open gateway" )
 	else
 		sm.gui.setInteractionText( "ARC Device" )
 	end
 	sm.gui.setInteractionText( status )
-	return LocalCarryingAnchor()
+	return carrying or self.cl.anchors >= self.cl.cost
 end
 
 function ArcDevice.client_onInteract( self, character, state )
-	if state and LocalCarryingAnchor() then
+	if not state then return end
+	if LocalCarryingAnchor() then
 		self.network:sendToServer( "sv_n_insert" )
+	elseif self.cl.anchors >= self.cl.cost then
+		self.network:sendToServer( "sv_n_activate" )
 	end
 end
 

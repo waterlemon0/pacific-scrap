@@ -492,7 +492,7 @@ function Game.sv_storySteps( self, story, quest )
 		-- Getting out
 		return {
 			Desc( "desc", "Open a gateway and get out before the zone collapses!" ),
-			Step( "switch", "Switch on the " .. Name( "ARC Device" ) .. " (wire a switch to it)", gateway ),
+			Step( "switch", "Use the charged " .. Name( "ARC Device" ) .. " directly or via a switch", gateway ),
 			Step( "gateway", "Drive into the yellow " .. Name( "Gateway" ), false ),
 		}
 	end
@@ -701,7 +701,7 @@ function Game.sv_checklistSteps( self )
 	return {
 		Desc( "desc", "Get your car ready before heading into the " .. Name( "Zone" ) .. "." ),
 		Step( "arc", "Fit the " .. Name( "ARC Device" ) .. " to your car", onVehicle ),
-		Step( "button", "Wire it to a button or switch", connected ),
+		Step( "button", "Optional: wire a button or switch for remote use", connected ),
 		Step( "destination", "Set a destination in the " .. Name( "Route Planner" ), map ~= nil and map.destination ~= nil ),
 		Step( "zone", "Drive into the junction", false ),
 	}

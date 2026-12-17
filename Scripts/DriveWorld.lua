@@ -938,6 +938,7 @@ function ZoneWorld.sv_startTrip( self, trip )
 	end
 	saved.tripCells = {}
 	saved.spots = nil -- (where players were, for towing: this trip's only)
+	self.sv.lastCars = nil -- (the cars they drove, followed for towing: this trip's only)
 	saved.entryJunction = nil
 	-- Retired after an earlier trip: awake again
 	if saved.retired then
@@ -1332,13 +1333,24 @@ function ZoneWorld.sv_trackSpots( self )
 			end
 			local ok, seat = pcall( function() return character:getLockingInteractable() end )
 			if ok and seat and sm.exists( seat ) and seat.shape.body:isDynamic() then
-				local car = seat.shape.body.worldPosition
-				if not spot.vehicle or ( spot.vehicle - car ):length() > 5 then
-					spot.vehicle = car
-					changed = true
-				end
+				self.sv.lastCars = self.sv.lastCars or {}
+				self.sv.lastCars[key] = seat.shape.body
 			end
 			spots[key] = spot
+		end
+	end
+	-- The last car each player drove, followed wherever it goes while it's
+	-- loaded, driver in it or not (thrown out and the car carried off by a
+	-- tornado, say). Not saved: after a reload it's where it was last seen.
+	for key, body in pairs( self.sv.lastCars or {} ) do
+		if sm.exists( body ) and body:getWorld() == self.world then
+			local spot = spots[key] or {}
+			local car = body.worldPosition
+			if not spot.vehicle or ( spot.vehicle - car ):length() > 5 then
+				spot.vehicle = car
+				spots[key] = spot
+				changed = true
+			end
 		end
 	end
 	-- Cars with an ARC Device on them, wherever their driver is (towed home
@@ -1389,8 +1401,16 @@ function ZoneWorld.sv_e_findRecoverables( self, params )
 			end
 		end
 	end
-	self.sv.recover = { spots = spots, handles = handles, findTick = sm.game.getCurrentTick() + 80, releaseTick = sm.game.getCurrentTick() + 40 * 12, partial = only ~= nil, player = only }
+	self.sv.recover = { spots = spots, handles = handles, findTick = sm.game.getCurrentTick() + 80, releaseTick = sm.game.getCurrentTick() + 40 * 20, partial = only ~= nil, player = only, tries = 0 } -- (held long enough for the tow portals' own waiting: Game.sv_towTransfer)
 end
+
+-- The cells round the spots load back in when the tow starts (nobody's in the
+-- zone any more, so they'd unloaded). In a big save that can take a while: a
+-- car still loading isn't there yet. So with no car found it looks again,
+-- every RECOVER_RETRY_TICKS, up to RECOVER_TRIES times.
+local RECOVER_RETRY_TICKS = 80
+local RECOVER_TRIES = 6
+local RECOVER_CAR_SHAPES = 6 -- (a creation this big is a car, as Game's CAR_MIN_SHAPES)
 
 function ZoneWorld.sv_stepRecover( self )
 	local recover = self.sv.recover
@@ -1450,6 +1470,19 @@ function ZoneWorld.sv_stepRecover( self )
 					end
 				end
 			end
+		end
+		local car = false
+		for _, item in ipairs( items ) do
+			if item.shapes >= RECOVER_CAR_SHAPES then car = true end
+		end
+		recover.tries = recover.tries + 1
+		if not car and recover.tries < RECOVER_TRIES then
+			recover.findTick = tick + RECOVER_RETRY_TICKS
+			recover.releaseTick = math.max( recover.releaseTick, tick + RECOVER_RETRY_TICKS + 40 * 10 )
+			return
+		end
+		if recover.tries > 1 then
+			sm.log.info( "[PacificScrap] Towing: looked", recover.tries, "times while the zone loaded back in", car and "(found a car)" or "(no car)" )
 		end
 		sm.event.sendToGame( "sv_e_recoverFound", { items = items, partial = recover.partial } )
 	end

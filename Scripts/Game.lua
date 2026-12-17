@@ -676,9 +676,28 @@ function Game.sv_towToGarage( self, zone, items, firstSlot )
 		local portal = sm.portal.createPortal( item.half )
 		portal:setOpeningA( item.center, sm.quat.identity(), zone )
 		portal:setOpeningB( out, sm.quat.identity(), self.sv.saved.overworld )
-		self:sv_after( 3, function() if sm.exists( portal ) then portal:transferAToB() end end )
-		self:sv_releaseLater( 60, nil, portal )
+		-- (one after another, not all at once: something in two of the boxes
+		-- goes with the first, so it isn't moved twice and copied)
+		self:sv_after( 3 + ( n - 1 ) * 4, function() self:sv_towTransfer( portal, 0 ) end )
 	end
+end
+
+-- A tow portal goes once it has something in it. In a big save the zone's
+-- cells are slow to load back in and a portal can see nothing yet (a player's
+-- tow once moved nothing at all, seven empty portals): it looks again every
+-- second, up to TOW_TRIES times, before going anyway.
+local TOW_TRIES = 8
+function Game.sv_towTransfer( self, portal, tries )
+	if not sm.exists( portal ) then return end
+	if #portal:getContentsA() == 0 and tries < TOW_TRIES then
+		self:sv_after( 40, function() self:sv_towTransfer( portal, tries + 1 ) end )
+		return
+	end
+	if tries > 0 then
+		sm.log.info( "[PacificScrap] Tow portal waited", tries, "s for its creation to load,", #portal:getContentsA() > 0 and "then went" or "and found nothing" )
+	end
+	portal:transferAToB()
+	self:sv_releaseLater( 60, nil, portal )
 end
 
 -- A creation as something to tow: the box round all its bodies (marked in seen)

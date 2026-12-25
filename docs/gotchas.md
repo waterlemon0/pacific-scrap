@@ -93,6 +93,8 @@ Read this before changing world, portal or save code.
   from it errors ("Calling world dependent functions in a no world script") and
   stops the function there. That once left the gateway half-done. Send an event
   to the world (`sm.event.sendToWorld`) and do it in the world script.
+- Each script has its own globals: a global set in a world script isn't seen by
+  a unit or part script (the bunnies' per-car count had to move for this).
 - Survival keeps some tables in locals, so to change behaviour we swap whole
   functions for patched copies (`survival_patches.lua`), re-applied every
   second in case Survival reloads its classes.
@@ -147,6 +149,15 @@ Read this before changing world, portal or save code.
 - To see what the game actually built from a mesh: `Cache/Mesh/*.mco` is a
   24-byte header and then an LZ4 block from byte 36; decompressed, it lists the
   submesh names.
+
+## Effects and characters
+
+- Some of the game's effects never end (the lava splashes): played with `playEffect`
+  over and over they pile up and fill the screen. Make them with `createEffect` and
+  destroy them after a moment, as `ZoneHazards.lua` does.
+- `Character:setWorldPosition` does nothing on a `static` character.
+- Meshes under `$CUSTOMIZATION_DATA` (outfits, heads) can only be used through the
+  game's own `.rend` files: a mod's `.rend` for one shows nothing, without an error.
 
 ## Testing
 

@@ -96,6 +96,9 @@ other files add to the same `Game` class or are loaded by the world scripts.
 | `FriendlyDumpster.lua` | Garage loot box, refills after each trip. |
 | `FuelPump.lua` | Garage gas canister dispenser. |
 | `ZoneTornadoes.lua` | Survival's tornadoes, running in the zone. |
+| `Bunny.lua` + `ZoneBunnies.lua` | Bunnies that latch onto the car ([zones.md](zones.md)). |
+| `Tourist.lua` + `ZoneTourists.lua` | Tourists: dummies that move when nobody looks, and explode ([anomalies.md](anomalies.md)). |
+| `ZoneHazards.lua` | Anomalies that stay in one place: the swirl and the shaker ([anomalies.md](anomalies.md)). |
 | `StoryQuests.lua`, `Zone*Quest.lua` | Quest objects: they only mirror text the game script publishes onto the HUD tracker. |
 | `Player.lua` | Survival player plus loading blueprints onto the lift. |
 | `wide_gui.lua` | Stretches the Hideout-style menu across the screen (Fabricator, map). |

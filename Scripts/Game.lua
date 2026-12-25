@@ -1237,6 +1237,7 @@ function Game.sv_e_zoneJunction( self, params )
 	self:sv_pickLanding()
 	run.travellers = self:sv_playersInBox( run.oldZone, center, JUNCTION_PORTAL_HALF_SIZE )
 	run.carried = self:sv_prepareCarried( run.travellers, run.oldZone )
+	self:sv_popBunnies( run.oldZone, center, JUNCTION_PORTAL_HALF_SIZE.x + 10 )
 	self:sv_fade( run.travellers, true )
 	self:sv_broadcast( "Heading to junction " .. destination.id .. " at depth " .. depth .. " (" .. tostring( self.sv.saved.biome ) .. ")" )
 	run.timer = DEPART_DELAY_TICKS
@@ -1761,6 +1762,17 @@ end
 
 -- Return: gateway -> garage ---------------------------------------------------
 
+-- Bunnies stuck to a car (Bunny.lua, BunnyLatched) don't come through a
+-- gateway or junction: they pop off it first (a part forced into the car's
+-- blocks is best kept out of portals, and bunnies belong to the zone). The
+-- zone world does it (ZoneWorld.sv_e_popBunnies): the game script can't touch
+-- things in a world itself, and the portal goes a few ticks later anyway.
+function Game.sv_popBunnies( self, world, center, radius )
+	if world and sm.exists( world ) then
+		sm.event.sendToWorld( world, "sv_e_popBunnies", { center = center, radius = radius } )
+	end
+end
+
 function Game.sv_e_onGatewayReached( self, params )
 	local run = self.sv.run
 	if run.state ~= "inZone" or not run.gateway then
@@ -1774,6 +1786,7 @@ function Game.sv_e_onGatewayReached( self, params )
 		return
 	end
 	run.state = "returning"
+	self:sv_popBunnies( self.sv.saved.zone, run.gatewayCenter, RETURN_GATHER_RADIUS + 10 )
 
 	if not run.garageHandle then
 		-- Run was resumed from a save
@@ -1999,6 +2012,10 @@ function Game.client_onCreate( self )
 	sm.game.bindChatCommand( "/dumpster", {}, "cl_onChatCommand", "Cheat: puts a Friendly Dumpster in front of you, ready to open" )
 	sm.game.bindChatCommand( "/fuelpump", {}, "cl_onChatCommand", "Cheat: puts the garage's Fuel Pump back on its spot (or a new one there if there's none)" )
 	sm.game.bindChatCommand( "/supplypod", {}, "cl_onChatCommand", "Cheat: in a zone, drops a supply pod somewhere near you" )
+	sm.game.bindChatCommand( "/bunnies", {}, "cl_onChatCommand", "Cheat: in a zone, puts a group of bunnies a little way ahead of you" )
+	sm.game.bindChatCommand( "/tourists", {}, "cl_onChatCommand", "Cheat: in a zone, puts a group of Tourists a little way ahead of you" )
+	sm.game.bindChatCommand( "/swirl", {}, "cl_onChatCommand", "Cheat: in a zone, puts a Left-Right swirl a little way ahead of you" )
+	sm.game.bindChatCommand( "/shaker", {}, "cl_onChatCommand", "Cheat: in a zone, puts a row of Shaker cracks a little way ahead of you" )
 	sm.game.bindChatCommand( "/testtier", { { "string", "tier", true } }, "cl_onChatCommand", "Debug: new zones count as this tier (outer, mid, deep: its look, robots, missiles, pods); no name = normal" )
 	sm.game.bindChatCommand( "/liftblueprints", {}, "cl_onChatCommand", "Cheat: turns loading blueprints onto the lift (hold the lift, press E) on or off for this save" )
 end
@@ -2148,6 +2165,24 @@ function Game.sv_onChatCommand( self, params, player )
 			self:sv_dropPod()
 		else
 			self:sv_message( player, "Supply pods only come down in the zone." )
+		end
+	elseif params[1] == "/bunnies" then
+		if self.sv.run.state == "inZone" and self.sv.saved.zone then
+			sm.event.sendToWorld( self.sv.saved.zone, "sv_e_spawnBunnies", { player = player } )
+		else
+			self:sv_message( player, "Bunnies only live in the zone." )
+		end
+	elseif params[1] == "/tourists" then
+		if self.sv.run.state == "inZone" and self.sv.saved.zone then
+			sm.event.sendToWorld( self.sv.saved.zone, "sv_e_spawnTourists", { player = player } )
+		else
+			self:sv_message( player, "Tourists only turn up in the zone." )
+		end
+	elseif params[1] == "/swirl" or params[1] == "/shaker" then
+		if self.sv.run.state == "inZone" and self.sv.saved.zone then
+			sm.event.sendToWorld( self.sv.saved.zone, "sv_e_spawnHazard", { player = player, kind = params[1]:sub( 2 ) } )
+		else
+			self:sv_message( player, "Anomalies only turn up in the zone." )
 		end
 	elseif params[1] == "/liftblueprints" then
 		g_liftBlueprints = not g_liftBlueprints

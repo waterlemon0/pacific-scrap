@@ -385,6 +385,101 @@ ZONE_ENEMY_SAFE_DISTANCE = 110 -- robots never appear this close to a player
 ZONE_ARRIVAL_CLEAR_RADIUS = 100 -- metres
 ZONE_ARRIVAL_CLEAR_SECONDS = 15
 
+-- Bunnies (Bunny.lua, ZoneBunnies.lua): groups of little junk balls that chase
+-- you (driving or on foot), swirl round you, then pounce: onto the car they
+-- latch on, on foot they bite
+BUNNY_CELL_CHANCE = { 0.12, 0.2, 0.28 } -- chance of a group in a cell, by zone tier (outer, mid, deep)
+BUNNY_GROUP_SIZE = { 2, 4 }
+BUNNY_SAFE_DISTANCE = 60      -- metres: never put down this close to a player
+BUNNY_NOTICE_RADIUS = 35      -- metres: someone this close (driving or on foot) starts the chase
+BUNNY_GIVE_UP_DISTANCE = 90   -- metres: a car this far ahead got away
+BUNNY_CHASE_SECONDS = { 7, 13 } -- how long their circle takes to close in on a car (random in this range)
+BUNNY_FOOT_CHASE_SECONDS = { 3, 6 } -- ...and on someone on foot
+BUNNY_LEAP_FROM = 0.6         -- they start pouncing this far into the chase (0 to 1)
+BUNNY_LEAP_RANGE = 14         -- metres from the car's edge they pounce from (at most)
+BUNNY_LEAP_HEIGHT = 1.8       -- metres a pounce arcs up (higher = longer in the air, easier to dodge): they aim at where you'll be when they come down
+BUNNY_MISS_SECONDS = 1.2      -- seconds on the ground after a miss
+BUNNY_LEAP_COOLDOWN_TICKS = { 20, 80 } -- and then this long more before the next pounce (ticks, random)
+BUNNY_ORBIT_START = 14        -- metres: the widest they circle the car at the start
+BUNNY_SWIRL = 1.4             -- how fast they circle round it (radians a second)
+BUNNY_CATCH_UP = 5            -- m/s: at most this much faster than the car, so they creep up
+BUNNY_MAX_SPEED = 30          -- m/s: a car faster than this outruns them (the character's sprintSpeed)
+BUNNY_HOP = 8                 -- how high they hop
+BUNNY_HOP_TICKS = { 15, 35 }  -- ticks between hops while chasing (random)
+BUNNY_LATCH_GAP = 0.6         -- metres outside the car's box their circle ends
+BUNNY_LATCH_DISTANCE = 1.0    -- metres from the car's surface a pouncing one latches from
+BUNNY_LATCH_SINK = 0.15       -- metres out from the car's surface a latched one's part sits (its middle; it's 0.5 m across, so it goes a little into the block: it must, to count as connected)
+BUNNY_BITE_DAMAGE = 3         -- a bite on someone on foot
+BUNNY_BITE_KNOCKBACK = 300
+BUNNY_BITE_RECOVER_SECONDS = 4 -- seconds before a bunny that bit comes again
+BUNNY_MAX_PER_CAR = 6         -- (counted from the bunny parts on the car)
+BUNNY_DRAG_BASE = 1.0         -- each latched one slows a moving car by this much (m/s²) whatever its speed...
+BUNNY_DRAG = 0.15             -- ...plus this much a second per m/s it's going (at 20 m/s: 1 + 3 = 4 m/s² each)
+BUNNY_JOLT_SECONDS = { 2, 4 } -- every this often (random) each latched one gives the car a shove or tug...
+BUNNY_JOLT = 4                -- ...this hard (m/s it changes the car's speed by, in a random direction)...
+BUNNY_JOLT_SPIN = 1.5         -- ...and twists it round this much
+BUNNY_PUFF_COLOR = sm.color.new( 0.45, 0.8, 0.2 ) -- their burst (a small goo splat, tinted green)
+BUNNY_BALL_SCALE = 0.1        -- the trash ball drawn this big (survival's trash ball is 0.25)
+BUNNY_BALL_UUID = sm.uuid.new( "d76d0639-4b04-4fb2-8338-ff4f7bde5ea0" ) -- (survival's green trash ball renderable)
+
+-- Tourists: groups of mechanic dummies with a gas canister on (Tourist.lua, ZoneTourists.lua)
+TOURIST_CELL_CHANCE = { 0.05, 0.08, 0.11 } -- chance of a group in a cell, by zone tier (outer, mid, deep)...
+TOURIST_ANOMALY_BONUS = 0.25     -- ...this much more for each step of the route planner's anomalies (0 to 4)
+TOURIST_GROUP_SIZE = { 3, 7 }
+TOURIST_SAFE_DISTANCE = 60       -- metres: never put down this close to a player
+TOURIST_STAND_HEIGHT = 0.04      -- metres above the ground they're put down (they never fall: 0.1 floats, 0 sinks the shoes)
+TOURIST_GLOW_DISTANCE = 7        -- metres: this close, their canisters glow red
+TOURIST_TOUCH_DISTANCE = 1.1     -- metres: someone on foot this close sets it off
+TOURIST_FUSE_TICKS = 60          -- ticking this long before it blows (40 = 1 second)
+TOURIST_CAR_FUSE_TICKS = 24      -- ...when a car bumps it
+TOURIST_BLAST = { level = 3, radius = 0.5, pushRadius = 5, push = 18, damage = 20, damageRadius = 3.5 } -- (a red totebot: 7, 3, 6, 25, 35. A whole group goes off one after another, so each does much less: a truck driven through five loses a panel or two each)
+TOURIST_CHAIN_DISTANCE = 4       -- metres: a blast sets off others this close...
+TOURIST_CHAIN_TICKS = { 16, 36 } -- ...after this long (random)
+TOURIST_HIT_DISTANCE = 2         -- metres: a shot or throw landing this close sets it off
+TOURIST_LURE_DISTANCE = 9        -- metres: a glowstick landing this close turns them to it...
+TOURIST_LURE_TICKS = { 80, 160 } -- ...and they go off after this long (random)
+TOURIST_SEEN_DISTANCE = 120      -- metres: they don't move while someone within this...
+TOURIST_SEEN_ANGLE = 0.35        -- ...is looking their way (cosine of the angle: about 70 degrees either side)
+TOURIST_MOVE_DISTANCE = 50       -- metres: they only stir with someone this close
+TOURIST_MOVE_TICKS = { 60, 200 } -- at least this long between two stirs (random)
+TOURIST_STEP = { 1, 2.5 }        -- metres closer each time (night only)
+TOURIST_KEEP_AWAY = 6            -- metres: never closer to you than this on their own
+TOURIST_NIGHT = { 0.83, 0.2 }    -- time of day it's dark from and to (0 = midnight)
+TOURIST_CIRCUIT_CHANCE = 0.2     -- chance one drops a circuit board (they always drop a little plastic)
+TOURIST_CANISTER_OFFSET = sm.vec3.new( -0.02, 0.2, 0 ) -- where the canister sits on the chest (up, forward, sideways)
+TOURIST_GLOW_OFFSET = sm.vec3.new( 0.05, 0.45, 0 ) -- where its light shines from
+TOURIST_GLOW = { 0.4, 2 }        -- how bright: steady when you're near, and flashing before the blast
+TOURIST_HEAD_OFFSET = sm.vec3.new( 0, 0.01, 0 ) -- where the head sits on the neck
+
+-- Anomalies that stay in one place (ZoneHazards.lua): the swirl (Pacific
+-- Drive's Left-Right) and the shaker
+HAZARD_CELL_CHANCE = {           -- chance of one in a cell, by zone tier (outer, mid, deep)...
+	swirl = { 0.03, 0.05, 0.06 },
+	shaker = { 0.02, 0.05, 0.07 },
+}
+HAZARD_ANOMALY_BONUS = 0.25      -- ...this much more for each step of the route planner's anomalies (0 to 4)
+HAZARD_SAFE_DISTANCE = 60        -- metres: never this close to a player or a junction
+SWIRL_RADIUS = 9                 -- metres
+SWIRL_LIGHTS = 20                -- how many lights circle in it
+SWIRL_SECONDS = 1.8              -- one swing left and right
+SWIRL_PULL = 7                   -- how hard it pulls sideways (m/s², less at the edge and below 8 m/s)
+SWIRL_TURN = 0.25                -- how much it twists the car with it
+SHAKER_CRACKS = { 3, 5 }         -- cracks in a row
+SHAKER_SPACING = 4.5             -- metres between them
+SHAKER_RADIUS = 2.2              -- metres: what a burst reaches
+SHAKER_CYCLE_TICKS = 200         -- each crack bursts this often (40 = 1 second)...
+SHAKER_WARN_TICKS = 60           -- ...after glowing and bubbling this long
+SHAKER_STAGGER_TICKS = 25        -- one after the other along the row
+SHAKER_THROW = 4                 -- m/s up
+SHAKER_TIP = 0.1                 -- how much it tips a car (0.2 already lays the truck on its side)
+SHAKER_DAMAGE = 10               -- to someone on foot on it
+
+-- A bunny's burst: a small goo splat (the glowgorp's, tinted green). The
+-- trash ball's own hit is made for the big ball, and effects can't be scaled.
+function BunnyPuff( position )
+	sm.effect.playEffect( "Glowgorp - Destruct", position, nil, nil, nil, { Color = BUNNY_PUFF_COLOR } )
+end
+
 -- The tier (and its index) a junction depth is in. g_testTier (the /testtier
 -- cheat, Game.lua) makes every zone count as that tier.
 function ZoneTierOf( depth )

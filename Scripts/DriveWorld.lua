@@ -2,6 +2,9 @@ dofile( "$SURVIVAL_DATA/Scripts/game/worlds/Overworld.lua" )
 dofile( "$CONTENT_DATA/Scripts/layouts.lua" )
 dofile( "$CONTENT_DATA/Scripts/survival_patches.lua" )
 dofile( "$CONTENT_DATA/Scripts/ZoneTornadoes.lua" )
+dofile( "$CONTENT_DATA/Scripts/ZoneBunnies.lua" )
+dofile( "$CONTENT_DATA/Scripts/ZoneTourists.lua" )
+dofile( "$CONTENT_DATA/Scripts/ZoneHazards.lua" )
 
 -- Visuals are glowing laser-hologram spheres (Effects/Renderable/*.rend, built on
 -- the plasma drill's sphere mesh). Scaled unevenly they make orbs, beams, discs
@@ -949,6 +952,7 @@ function ZoneWorld.sv_startTrip( self, trip )
 		end
 	end
 	ZoneTornadoes_SvClear( self )
+	ZoneHazards_SvClear( self )
 	self:sv_e_clearGateway()
 	self.sv.storm = nil
 	self.sv.collapseTick = nil
@@ -980,6 +984,8 @@ local function LeftoverLists()
 	LEFTOVER_SHAPES["7de73157-8f20-4fe6-9514-299fc166aaf7"] = true -- supply pod
 	for _, anchor in ipairs( ENERGY_ANCHORS ) do LEFTOVER_SHAPES[anchor.uuid] = true end
 	LEFTOVER_UNITS["9360d346-3ff2-4925-a068-660cf5dd5267"] = true -- red totebot (Minefield)
+	LEFTOVER_UNITS[tostring( BUNNY_UNIT_UUID )] = true -- bunnies
+	LEFTOVER_UNITS[tostring( TOURIST_UNIT_UUID )] = true -- Tourists
 	for _, tier in ipairs( ZONE_TIERS ) do
 		for _, unit in ipairs( tier.enemies and tier.enemies.units or {} ) do LEFTOVER_UNITS[unit[1]] = true end
 	end
@@ -1038,6 +1044,9 @@ function ZoneWorld.sv_tripCell( self, x, y )
 	if self:sv_anyPlayerHere() then
 		self:sv_spawnMines( x, y )
 		self:sv_spawnEnemies( x, y )
+		ZoneBunnies_SvSpawnCell( self, x, y, self:sv_trip().zone or self:sv_trip().depth )
+		ZoneTourists_SvSpawnCell( self, x, y )
+		ZoneHazards_SvSpawnCell( self, x, y )
 	end
 	-- A collapsed zone: supply pods lie about
 	if self:sv_trip().collapsed and not saved.retired and math.random() < COLLAPSED_POD_CHANCE then
@@ -1145,6 +1154,7 @@ function ZoneWorld.server_onFixedUpdate( self )
 		return
 	end
 	ZoneTornadoes_SvUpdate( self, ZONE_TORNADOES and g_currentZone == self.world )
+	ZoneHazards_SvUpdate( self )
 	if sm.game.getCurrentTick() % 10 == 0 then
 		self:sv_updateAnchors()
 	end
@@ -1829,6 +1839,7 @@ function ZoneWorld.sv_n_requestGateway( self, _, player )
 	end
 	self.network:sendToClient( player, "cl_n_setAnchorMarkers", markers )
 	ZoneTornadoes_SvSync( self, player )
+	ZoneHazards_SvSync( self, player )
 	self:sv_sendJunctionMarkers( player )
 	local trip = self:sv_trip()
 	self.network:sendToClient( player, "cl_n_setConditions", trip.conditions or {} )
@@ -1975,9 +1986,69 @@ function ZoneWorld.cl_n_setConditions( self, conditions )
 	end
 end
 
+-- The ground below a point (and what it is), for ZoneBunnies.lua
+function ZoneWorld.sv_groundBelow( self, from, distance )
+	return GroundBelow( from, distance, LANDING_MASK )
+end
+
+-- The ground itself at a spot, under any trees and roofs
+function ZoneWorld.sv_terrainBelow( self, at )
+	return ( GroundBelow( sm.vec3.new( at.x, at.y, 512 ), 1024, sm.physics.filter.terrainSurface ) )
+end
+
+-- Before a gateway or junction portal (Game.sv_popBunnies): bunnies stuck to
+-- cars near it pop off
+local BUNNY_PART = sm.uuid.new( "2c8f4e61-7a3b-4d95-b1e0-5f9a6c3d8e72" )
+function ZoneWorld.sv_e_popBunnies( self, params )
+	local popped = 0
+	for _, body in ipairs( sm.body.getAllBodies( self.world ) ) do
+		if sm.exists( body ) and DistanceXY( body.worldPosition, params.center ) < params.radius then
+			for _, shape in ipairs( body:getShapes() ) do
+				if shape.uuid == BUNNY_PART then
+					BunnyPuff( shape.worldPosition )
+					shape:destroyShape()
+					popped = popped + 1
+				end
+			end
+		end
+	end
+	if popped > 0 then
+		sm.log.info( "[PacificScrap] Popped", popped, "bunnies off before the portal" )
+	end
+end
+
+-- /bunnies (Game.lua)
+function ZoneWorld.sv_e_spawnBunnies( self, params )
+	ZoneBunnies_SvSpawnNear( self, params.player )
+end
+
+-- /tourists (Game.lua)
+function ZoneWorld.sv_e_spawnTourists( self, params )
+	ZoneTourists_SvSpawnNear( self, params.player )
+end
+
+-- Something thrown or shot landed: Tourists by it go off
+function ZoneWorld.server_onProjectile( self, hitPos, hitTime, hitVelocity, _, attacker, damage, userData, hitNormal, target, projectileUuid )
+	BaseWorld.server_onProjectile( self, hitPos, hitTime, hitVelocity, _, attacker, damage, userData, hitNormal, target, projectileUuid )
+	if projectileUuid ~= projectile_loot then
+		ZoneTourists_SvProjectile( self, hitPos, projectileUuid )
+	end
+end
+
 function ZoneWorld.cl_n_setTornadoes( self, list )
 	if self.cl.retired then return end
 	ZoneTornadoes_ClSet( self, list )
+end
+
+-- The zone's fixed anomalies (ZoneHazards.lua)
+function ZoneWorld.cl_n_setHazards( self, list )
+	if self.cl.retired then return end
+	ZoneHazards_ClSet( self, list )
+end
+
+-- /swirl and /shaker (Game.lua)
+function ZoneWorld.sv_e_spawnHazard( self, params )
+	ZoneHazards_SvSpawnNear( self, params.player, params.kind )
 end
 
 function ZoneWorld.cl_trigger_onTornado( self, trigger, results )
@@ -2050,6 +2121,7 @@ end
 
 function ZoneWorld.client_onDestroy( self )
 	ZoneTornadoes_ClDestroy( self )
+	ZoneHazards_ClDestroy( self )
 	DestroyEffects( self.gatewayEffects )
 	DestroyEffects( self.stormEffects )
 	self:cl_setStormScreen( false )
@@ -2358,6 +2430,7 @@ function ZoneWorld.cl_n_retire( self )
 	self:cl_setGatewayMarker( nil )
 	ZoneTornadoes_ClDestroy( self )
 	ZoneTornadoes_ClInit( self )
+	ZoneHazards_ClDestroy( self )
 	if self.cl.humEffect and sm.exists( self.cl.humEffect ) then
 		self.cl.humEffect:stopImmediate()
 		self.cl.humEffect:destroy()
@@ -2390,6 +2463,7 @@ function ZoneWorld.client_onFixedUpdate( self )
 	UpdateEffectVisibility( self.world, self.junctionPadEffects )
 	self:cl_updateCountdownHud()
 	ZoneTornadoes_ClUpdate( self, self:cl_localPlayerHere() )
+	ZoneHazards_ClUpdate( self, self:cl_localPlayerHere() )
 	self:cl_updateStormMusic()
 	self:cl_updateGatewayHum()
 end

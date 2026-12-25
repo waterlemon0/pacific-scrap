@@ -1,0 +1,17 @@
+{
+	"lodList": [
+		{
+			"mesh": "$CONTENT_DATA/Characters/Mesh/tourist_head.dae",
+			"subMeshMap": {
+				"m_plastic": {
+					"material": "DifAsgNor",
+					"textureList": [
+						"$CONTENT_DATA/Characters/Textures/tourist_plastic_dif.tga",
+						"$CONTENT_DATA/Characters/Textures/tourist_plastic_asg.tga",
+						"$GAME_DATA/Textures/Materialtextures/normal_nor.tga"
+					]
+				}
+			}
+		}
+	]
+}

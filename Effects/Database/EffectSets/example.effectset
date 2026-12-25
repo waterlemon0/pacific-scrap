@@ -565,5 +565,45 @@
 				"type": "audio"
 			}
 		]
+	},
+	"PacificScrap - GlowOrange": {
+		"effectList": [
+			{
+				"offset": [ 0.0, 0.0, 0.0 ],
+				"renderable": [ "$CONTENT_DATA/Effects/Renderable/pacific_glow_orange.rend" ],
+				"type": "renderable"
+			}
+		]
+	},
+	"PacificScrap - GlowBlue": {
+		"effectList": [
+			{
+				"offset": [ 0.0, 0.0, 0.0 ],
+				"renderable": [ "$CONTENT_DATA/Effects/Renderable/pacific_glow_blue.rend" ],
+				"type": "renderable"
+			}
+		]
+	},
+	"PacificScrap - TouristHead": {
+		"effectList": [
+			{
+				"offset": [ 0.0, 0.0, 0.0 ],
+				"renderable": [ "$CONTENT_DATA/Characters/Renderable/tourist_head.rend" ],
+				"type": "renderable"
+			}
+		]
+	},
+	"PacificScrap - TouristGlow": {
+		"effectList": [
+			{
+				"delay": 0.0,
+				"duration": -1.0,
+				"name": "",
+				"offset": [ 0.0, 0.0, 0.0 ],
+				"parameters": [ "color", "radius", "intensity" ],
+				"type": "pointLight"
+			}
+		],
+		"parameterList": { "color": "ff2010", "intensity": 0.2, "radius": 3.0 }
 	}
 }

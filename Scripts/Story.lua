@@ -285,7 +285,7 @@ function Game.sv_storyAdvance( self, quiet )
 			QuestManager.Sv_TryAbandonQuest( quest.name )
 			local unlocked = ZONE_TIERS[UnlockedTiers( story.chapter )]
 			if quest.unlocks and unlocked then
-				self.network:sendToClients( "cl_n_alert", { text = unlocked.title .. " unlocked\nThe junctions beyond " .. ZONE_TIERS[UnlockedTiers( story.chapter ) - 1].title .. " are open", seconds = 6 } )
+				self.network:sendToClients( "cl_n_alert", { text = unlocked.title .. " unlocked\nThe junctions beyond the " .. ZONE_TIERS[UnlockedTiers( story.chapter ) - 1].title .. " are open", seconds = 6 } )
 			end
 			sm.log.info( "[PacificScrap] Story: completed", quest.name, "- chapter", story.chapter )
 		end

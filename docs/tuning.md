@@ -89,7 +89,7 @@ Values below are the current ones.
 | Setting | Where | Effect |
 |---|---|---|
 | `DUMPSTER_STARTER` / `DUMPSTER_RESTOCK` | layouts.lua | Dumpster loot: `{ uuid, min, max, chance }` |
-| `FUEL_PUMP_TAKE` / `FUEL_PUMP_PER_TRIP` | FuelPump.lua | 5 per press, 20 per trip home |
+| `FUEL_PUMP_TAKE` / `FUEL_PUMP_PER_TRIP` | FuelPump.lua | 5 per press, 10 per trip home |
 | Fabricator unlocks and costs | `Fabricator/upgrade_tree.json` | Edit with [Tools/fabricator_editor.html](../Tools/fabricator_editor.html) |
 | `TRAVEL_HOURS_MIN/MAX` | layouts.lua | Hours skipped per trip |
 | `INTRO_TIME_OF_DAY` | Game.lua | New game's start time |

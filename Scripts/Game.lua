@@ -31,6 +31,7 @@ local JUNCTION_PORTAL_HALF_SIZE = sm.vec3.new( 14.0, 14.0, 6.0 ) -- grabs the ca
 local HOLD_RADIUS = 18 -- while departing, the car is held still within this of the pad
 local JUNCTION_COOLDOWN_TICKS = 40 * 15 -- after arriving somewhere, junctions ignore you for a bit
 local OLD_ZONE_RETIRE_DELAY = 40 * 10 -- after arriving somewhere new, the zone left behind is retired
+local ALERT_LINE_SECONDS = 2.5 -- how long each line of a longer message shows
 local INTRO_TIME_OF_DAY = 0.92 -- a new game starts at night (survival's time of day: 0.5 is noon)
 
 -- Our quests (must match ScriptableObjects/ScriptableObjectSets/example.sobset)
@@ -310,7 +311,7 @@ function Game.server_onCreate( self )
 	local savedRun = self.sv.saved.run
 	if savedRun then
 		self.sv.run = { state = "inZone", gateway = savedRun.gateway, collapseTick = savedRun.collapseTick, storm = savedRun.storm,
-			warned = savedRun.warned, arrivedTick = sm.game.getCurrentTick() }
+			warned = savedRun.warned, warnTick = savedRun.warnTick, arrivedTick = sm.game.getCurrentTick() }
 		self:sv_loadZone()
 		-- The gateway, storm, countdown and weather go to the zone once its script
 		-- is up (sooner, the messages get lost): Game.sv_e_zoneReady
@@ -936,7 +937,7 @@ end
 
 function Game.sv_saveRun( self )
 	local run = self.sv.run
-	self.sv.saved.run = { gateway = run.gateway, collapseTick = run.collapseTick, storm = run.storm, warned = run.warned }
+	self.sv.saved.run = { gateway = run.gateway, collapseTick = run.collapseTick, storm = run.storm, warned = run.warned, warnTick = run.warnTick }
 	self:sv_saveGame()
 end
 
@@ -1437,6 +1438,7 @@ function Game.sv_updateStorm( self )
 	if not run.storm and run.collapseTick then
 		if not run.warned and tick >= ( run.warnTick or run.collapseTick - STORM_WARNING_TIME * 40 ) then
 			run.warned = true
+			self:sv_saveRun() -- (a reload before the storm doesn't sound it again)
 			-- No text, just the alarm for everyone in the zone
 			sm.event.sendToWorld( self.sv.saved.zone, "sv_e_alarm" )
 		end
@@ -2011,7 +2013,29 @@ function Game.cl_n_setLiftBlueprints( self, data )
 end
 
 function Game.cl_n_alert( self, data )
-	sm.gui.displayAlertText( data.text, data.seconds or 4 )
+	self:cl_showAlert( data.text, data.seconds )
+end
+
+-- The game's alert box is one line tall, so a text with several lines is shown
+-- a line at a time (cl_updateAlerts). A new alert replaces the ones waiting.
+function Game.cl_showAlert( self, text, seconds )
+	self.cl.alerts = {}
+	for line in text:gmatch( "[^\n]+" ) do
+		self.cl.alerts[#self.cl.alerts + 1] = line
+	end
+	self.cl.alertSeconds = #self.cl.alerts > 1 and ALERT_LINE_SECONDS or seconds or 4
+	self.cl.alertWait = 0
+end
+
+function Game.cl_updateAlerts( self, dt )
+	if not self.cl.alerts or #self.cl.alerts == 0 then
+		return
+	end
+	self.cl.alertWait = self.cl.alertWait - dt
+	if self.cl.alertWait <= 0 then
+		sm.gui.displayAlertText( table.remove( self.cl.alerts, 1 ), self.cl.alertSeconds )
+		self.cl.alertWait = self.cl.alertSeconds
+	end
 end
 
 -- "JCT 3: Fields" and the junction's conditions when you arrive somewhere
@@ -2029,7 +2053,7 @@ function Game.cl_n_arrival( self, data )
 		local condition = ZONE_CONDITIONS[name]
 		if condition then lines[#lines + 1] = condition.title .. ": " .. condition.text end
 	end
-	sm.gui.displayAlertText( table.concat( lines, "\n" ), 7 )
+	self:cl_showAlert( table.concat( lines, "\n" ) )
 end
 
 function Game.cl_onChatCommand( self, params )
@@ -2164,4 +2188,5 @@ function Game.client_onUpdate( self, dt )
 		g_pacificMapClosedByUser = false -- (the logbook is already going away)
 	end
 	self:cl_jmUpdate( dt )
+	self:cl_updateAlerts( dt )
 end

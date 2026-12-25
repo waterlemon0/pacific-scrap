@@ -160,10 +160,11 @@ function ArcDevice.server_onFixedUpdate( self )
 end
 
 -- On a vehicle: built onto a creation that can move (not one fixed to the
--- ground), and not just the device lying about on its own
+-- ground; the lift counts, that's where you fit it), and not just the device
+-- lying about on its own
 function ArcDevice.sv_onVehicle( self )
 	local body = self.shape.body
-	return body:isDynamic() and #body:getCreationShapes() > 1
+	return ( body:isDynamic() or body:isOnLift() ) and #body:getCreationShapes() > 1
 end
 
 function ArcDevice.sv_activate( self )

@@ -566,7 +566,7 @@ function GarageWorld.sv_bankAnchors( self )
 		for _, anchor in ipairs( ENERGY_ANCHORS ) do
 			if found[anchor.name] then parts[#parts + 1] = anchor.colour .. "+" .. found[anchor.name] .. " " .. anchor.title:lower() end
 		end
-		self.network:sendToClients( "cl_n_anchorsBanked", { text = "Energy banked at the Fabricator\n" .. table.concat( parts, "#FFFFFF, " ), popups = popups } )
+		self.network:sendToClients( "cl_n_anchorsBanked", { text = "Energy banked at the Fabricator: " .. table.concat( parts, "#FFFFFF, " ), popups = popups } )
 		sm.log.info( "[PacificScrap] Anchors banked:", total )
 		sm.event.sendToGame( "sv_e_anchorsBanked" ) -- (the Gearing Up quest, Story.lua)
 	end

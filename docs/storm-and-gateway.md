@@ -194,7 +194,7 @@ with `sv_endRun( true )`:
 
 ## Resuming a saved run
 
-The run (`gateway`, `collapseTick`, `storm`, `warned`) is saved in
+The run (`gateway`, `collapseTick`, `storm`, `warned`, `warnTick`) is saved in
 `saved.run` (`sv_saveRun`). On load, `Game.server_onCreate` sets
 `resumePending`; once the zone's script reports `sv_e_zoneReady`,
 `sv_resumeRun` resends the gateway, storm, timer and weather (with a 10 s

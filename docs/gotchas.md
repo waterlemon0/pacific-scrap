@@ -88,6 +88,11 @@ Read this before changing world, portal or save code.
   `sm.game.getRecipesEnabled()`) **crashes the game**. A new game doesn't show
   it. Only swap functions in patch code; call game functions inside the swapped
   functions, when they're used.
+- The game script has no world: it can read bodies in a world
+  (`sm.body.getAllBodies( zone )`), but playing an effect or destroying a shape
+  from it errors ("Calling world dependent functions in a no world script") and
+  stops the function there. That once left the gateway half-done. Send an event
+  to the world (`sm.event.sendToWorld`) and do it in the world script.
 - Survival keeps some tables in locals, so to change behaviour we swap whole
   functions for patched copies (`survival_patches.lua`), re-applied every
   second in case Survival reloads its classes.
@@ -147,4 +152,7 @@ Read this before changing world, portal or save code.
 
 - After **any** change, scripts included, **delete everything in `Cache/`**
   (`Bundle`, `Data`, `Raw`, `Textures`, `Impostor`) before launching, or the game uses old copies: `Cache/Raw` keeps old scripts and `Cache/Textures` old textures, and neither notices the files changed.
+- Editing a script while the game runs in developer mode reloads that file alone and
+  drops the methods other files added to it ("attempt to call method 'sv_jmMap'"):
+  close the game first.
 - Keep a copy of your save before testing world changes.

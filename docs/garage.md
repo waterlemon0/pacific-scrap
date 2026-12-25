@@ -84,7 +84,7 @@ they can't be lifted, erased or destroyed.
 | Part | Script | What |
 |---|---|---|
 | Friendly Dumpster | `FriendlyDumpster.lua` | A chest window (its own container, like Survival's chests). First open: starter kit (`DUMPSTER_STARTER`). After every trip: restock (`DUMPSTER_RESTOCK`). When no car came home, after a failed run that towed none or an escape on foot (`g_carKitPending`, set by `sv_carKitPending` from `sv_e_recoverFound` and `sv_e_onGatewayReached`): a scrap car kit (`DUMPSTER_CAR_KIT`). On every open (`sv_giveEssentials`): an ARC Device if nobody has one, and the battery while the garage has no power, in the chest (on top only if it's full). Model: Survival's ruin chest. Lid open while empty. |
-| Fuel Pump | `FuelPump.lua` | E = 5 gas canisters, 20 per stay at home, refills each trip. Needs power. Model: our own old-style gas pump (`obj_pacificscrap_fuelpump`, 4×8×3; its Blender source isn't shipped with the mod). |
+| Fuel Pump | `FuelPump.lua` | E = 5 gas canisters, 10 per stay at home, refills each trip. Needs power. Model: our own old-style gas pump (`obj_pacificscrap_fuelpump`, 4×8×3; its Blender source isn't shipped with the mod). |
 | Fabricator | `Fabricator.lua`, `upgrade_tree.lua` | Upgrade tree. Deposit anchors (carry + click), spend them to unlock Craftbot recipes. Its model is the mini craftbot (the mechanic station workbench, `char_workbench`), animated like it (`cl_updateAnimation`: offline, turn on, idle and idle specials, a craft after each unlock, looking at you). |
 | Route Planner | `RoutePlanner.lua` | Opens the junction map in planner mode (see [junctions.md](junctions.md)) |
 | ARC Device | `ArcDevice.lua` | Mounts on your car (see [storm-and-gateway.md](storm-and-gateway.md)) |

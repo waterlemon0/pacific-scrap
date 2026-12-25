@@ -18,6 +18,8 @@ code. They describe **how it works and where**, not every line.
 | [garage.md](garage.md) | Garage world: power, launch pad, dumpster, fuel pump, Fabricator, towing |
 | [gotchas.md](gotchas.md) | Engine limits we ran into and the workarounds (read before changing world/portal code) |
 | [modded-recipes.md](modded-recipes.md) | Craftbot recipes from part mods: which files, what's left out, how it works |
+| [item-audit.md](item-audit.md) | What Survival has that players can't get here, and why (`Tools/audit_items.py`) |
+| [update-1.1.md](update-1.1.md) | What Scrap Mechanic 1.1 offers us, ranked |
 | [tuning.md](tuning.md) | Where every number you might want to change lives |
 
 ## Editors (open in a browser)
@@ -111,7 +113,7 @@ Other folders that matter:
 | `Maps/map_layout.json` | Optional hand-made junction map; new saves use it |
 | `Tools/fabricator_editor.html` | Fabricator tree editor (see [Editors](#editors-open-in-a-browser)); its item list is `Tools/fabricator_catalog.js`, made by `python Tools/make_fabricator_catalog.py` from the game's files |
 | `Fabricator/upgrade_tree.json` | The Fabricator's tabs and upgrades |
-| `CraftingRecipes/craftbot_core.json` | Our copy of the Craftbot's core recipes, loaded instead of Survival's (`Game.loadCraftingRecipes`): Ember = 10 scrap wood + 2 gas canisters |
+| `CraftingRecipes/craftbot_core.json` | Our copy of the Craftbot's core recipes, loaded instead of Survival's (`Game.loadCraftingRecipes`): Ember = 10 scrap wood + 2 gas canisters. A copy doesn't follow game updates: compare it after one |
 | `Objects/Mesh`, `Objects/Renderable` | Our resized copies of Survival models (anchors: half-size molten orbs; anchor pedestal: the barracks column base at 2x). `python Tools/fbx_scale.py in.fbx out.fbx 0.5` makes a scaled copy of a binary FBX. Our own models (Fuel Pump, ARC Device) use **Survival's textures**: their `.rend` points at the game's files, nothing is copied |
 | `Tools/blender/` | Blender scripts for our own models: `sm_import` loads vanilla `.dae`/`.fbx` models with their `.rend` textures and paint; `sm_kit` puts vanilla texture areas ("trims") on new geometry; `sm_export` writes the `.fbx` (1 unit = 1 block, Y up) and a `.rend`. The `.blend` files (`Tools/Models/`, not shipped with the mod: too big) held the vanilla references and the loose pieces cut from them (`sm_kit.pieces`); the Fuel Pump and ARC Device are our own shapes (collections `GasPump` / `ArcDevice`) textured from vanilla sheets, with vanilla pieces swapped in where one fits (stand, screens, connectors, bolts, anchor port, dish). They were rebuilt with the text blocks `fp_hybrid.py` / `arc_hybrid.py` and exported with `kb_export.py` |
 | `Gui/Language/English/inventoryDescriptions.json` | Item names and descriptions |

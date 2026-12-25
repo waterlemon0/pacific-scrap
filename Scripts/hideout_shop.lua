@@ -53,6 +53,9 @@ local function BuildShopGui()
 	RenameShopCallbacks( gui.json, { cl_onTradeClick = "cl_shopTrade", cl_onClose = "cl_shopClose" } )
 	gui.Main = FindWidget( gui.json, "MainPanel" )
 	gui.Side = FindWidget( gui.json, "TradePanel" )
+	-- (the Hideout leaves room on the right for more panels: without it, centred)
+	gui.json.width = gui.Main.width + gui.Side.x + gui.Side.width
+	gui.json.x = 0
 	gui.MainTitle = FindWidget( gui.Main, "Title" )
 	gui.Header = FindWidget( gui.Main, "Image" )
 	gui.Grid = FindWidget( gui.Main, "ItemContentPanel" )
@@ -165,7 +168,14 @@ function HideoutShop.cl_shopCount( self, uuid )
 	return container and sm.container.totalQuantity( container, sm.uuid.new( uuid ) ) or 0
 end
 
+-- Backpack upgrades you have (Survival keeps the count on the player)
+local function BackpackCount()
+	local player = sm.localPlayer.getPlayer()
+	return player and player.clientPublicData and tonumber( player.clientPublicData.backpackUpgradeCount ) or 0
+end
+
 function HideoutShop.cl_shopCanAfford( self, trade )
+	if trade.backpack and BackpackCount() ~= trade.backpack - 1 then return false end -- (bought, or the one before isn't)
 	for uuid, amount in pairs( trade.cost ) do
 		if self:cl_shopCount( uuid ) < amount then return false end
 	end
@@ -210,7 +220,7 @@ function HideoutShop.cl_shopRender( self )
 		gui.SlotImage.Alpha = self:cl_shopCanAfford( trade ) and 1 or 0.45
 		gui.SlotImage.InheritsAlpha = false
 		if gui.SlotQuantity then
-			gui.SlotQuantity.Caption = "x" .. trade.quantity
+			gui.SlotQuantity.Caption = trade.backpack and "+10" or ( "x" .. trade.quantity )
 			gui.SlotQuantity.Visible = true
 		end
 		gui.SlotRoot.onClick = "cl_shopSelect"
@@ -225,7 +235,7 @@ function HideoutShop.cl_shopRender( self )
 	local trade = HideoutTrades()[self.cl.shop.selected] or HIDEOUT_TRADES[1]
 	local uuid = sm.uuid.new( trade.item )
 	gui.Preview.ItemPreview = trade.item
-	gui.Title.Caption = trade.quantity .. "x " .. sm.shape.getShapeTitle( uuid )
+	gui.Title.Caption = trade.title or ( trade.quantity .. "x " .. sm.shape.getShapeTitle( uuid ) )
 	local lines = { "#FFFFFFCosts" }
 	local farmers = false
 	for crateUuid, amount in pairs( trade.cost ) do
@@ -241,7 +251,10 @@ function HideoutShop.cl_shopRender( self )
 		lines[#lines + 1] = MUTED_COLOUR .. "Bring crates from the packing stations, drop them in the hideout's dropzone and press its button to deliver them."
 	end
 	lines[#lines + 1] = ""
-	lines[#lines + 1] = "#FFFFFF" .. sm.shape.getShapeDescription( uuid )
+	if trade.backpack and BackpackCount() >= trade.backpack then
+		lines[#lines + 1] = HAVE_COLOUR .. "You have this one."
+	end
+	lines[#lines + 1] = "#FFFFFF" .. ( trade.text or sm.shape.getShapeDescription( uuid ) )
 	gui.Description.Caption = table.concat( lines, "\n" )
 	gui.Button.Caption = "Trade"
 	gui.Button.Enabled = self:cl_shopCanAfford( trade )
@@ -282,6 +295,12 @@ function HideoutShop.sv_n_shopTrade( self, params, player )
 	for uuid, amount in pairs( trade.cost ) do
 		if sm.container.totalQuantity( container, sm.uuid.new( uuid ) ) < amount then return end
 	end
+	if trade.backpack then
+		-- Survival's player checks it's their next one, then asks us to take the
+		-- payment (sv_e_confirmBackpackUpgrade below), all within this call
+		sm.event.sendToPlayer( player, "sv_e_requestBackpackUpgrade", { stage = trade.backpack, trader = self.interactable, selectedItem = params.index }, sm.event.types.instant )
+		return
+	end
 	sm.container.beginTransaction()
 	for uuid, amount in pairs( trade.cost ) do
 		sm.container.spend( container, sm.uuid.new( uuid ), amount, true )
@@ -296,6 +315,28 @@ function HideoutShop.sv_n_shopTrade( self, params, player )
 	else
 		self.network:sendToClient( player, "cl_n_shopMessage", "Not enough room in your inventory" )
 	end
+end
+
+-- (in place of Survival's, which looks the trade up in its own list)
+function HideoutShop.sv_e_confirmBackpackUpgrade( self, params )
+	local player = params.player
+	local trade = HIDEOUT_TRADES[params.selectedItem or 0]
+	local container = self.interactable:getContainer( 0 )
+	local paid = false
+	if trade and trade.backpack == params.stage and container then
+		sm.container.beginTransaction()
+		for uuid, amount in pairs( trade.cost ) do
+			sm.container.spend( container, sm.uuid.new( uuid ), amount, true )
+		end
+		paid = sm.container.endTransaction()
+	end
+	if not paid then
+		sm.event.sendToPlayer( player, "sv_e_cancelBackpackUpgrade", { stage = params.stage }, sm.event.types.instant )
+		return
+	end
+	sm.event.sendToPlayer( player, "sv_e_commitBackpackUpgrade", { stage = params.stage }, sm.event.types.instant )
+	if self.sv_saveInventory then self:sv_saveInventory( container ) end
+	self.network:sendToClient( player, "cl_n_shopTraded" )
 end
 
 function HideoutShop.cl_n_shopMessage( self, text )

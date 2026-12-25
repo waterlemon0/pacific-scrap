@@ -160,11 +160,12 @@ end
 -- Seedbots (the little totebots that carry seeds and drop them when hit): the
 -- seeds they carry by zone tier, like Survival's seed progression (tomato and
 -- potato first, pineapple last), with a few of the zone before's, and potatoes
--- everywhere (the spud gun's ammo). Survival's
+-- everywhere (the spud gun's ammo). Chili (Hot Potatoes, explosive canisters) only
+-- comes from here: Survival's loot holds it back for a quest we don't have. Survival's
 -- seedbots elsewhere (the garage) are left alone. { seed type = weight }
 SEEDBOT_SEEDS = {
 	outer = { tomato = 1, potato = 1, carrot = 1, redbeet = 1 },
-	mid = { banana = 1, blueberry = 1, orange = 1, potato = 1, carrot = 0.25, redbeet = 0.25, tomato = 0.25 },
+	mid = { banana = 1, blueberry = 1, orange = 1, chili = 0.5, potato = 1, carrot = 0.25, redbeet = 0.25, tomato = 0.25 },
 	deep = { broccoli = 1, pineapple = 1, potato = 1, banana = 0.2, blueberry = 0.2, orange = 0.2 },
 }
 
@@ -526,6 +527,8 @@ LANDMARKS = {
 -- farmers rescued from the zone (Survival's farmer cages; the vacuum takes
 -- those too).
 --   item, quantity: what you get; cost: { [crate uuid] = how many }
+--   backpack: a backpack upgrade instead (Survival's, 1.1): which one (1, then
+--   2; each once per player), with its own title and text. item is just its picture.
 HIDEOUT_CRATES = {
 	{ uuid = "9cd8288c-5a19-479f-af47-9eb55230ade2", title = "Carrot" },
 	{ uuid = "1dcd74ca-39ba-4b00-a36a-3381b25055f4", title = "Tomato" },
@@ -552,6 +555,14 @@ HIDEOUT_TRADES = {
 	{ item = "36335664-6e61-4d44-9876-54f9660a8565", quantity = 5, cost = { [BLUEBERRY] = 1 } },             -- glue
 	{ item = "54d84731-d9ec-435d-bc9d-d48e0763b1bf", quantity = 3, cost = { [ORANGE] = 1 } },                -- pizza burgers
 	{ item = "cb7305b2-d8b5-4302-aff3-6cdd9212ca64", quantity = 2, cost = { [PINEAPPLE] = 1 } },             -- sunshakes
+	-- (things other gear needs that come from Survival's mining hub and cablebots, which we don't have)
+	{ item = "b41de15e-a136-425a-a730-889b58cf4466", quantity = 2, cost = { [BROCCOLI] = 1 } },              -- multi component kits (turret seat: 22 for every level; plasma drill, Sawbot)
+	{ item = "48f39ccd-1013-4d54-b8ad-e0aebeb88867", quantity = 5, cost = { [BLUEBERRY] = 1 } },             -- cable rolls (Spudling Gun: 10)
+	{ item = "0a0cc4ee-bdd7-41b1-b5cb-f34a0e6de46e", quantity = 1, cost = { [BROCCOLI] = 3, [BLUEBERRY] = 2 } }, -- Sawbot (makes the wedges the Fabricator unlocks)
+	{ item = "de7eea5b-9262-476b-a5bb-238d0e91f81f", quantity = 1, cost = { [TOMATO] = 5 }, backpack = 1, -- (the K.O. bag's picture; Survival's prices)
+		title = "Backpack Upgrade 1", text = "10 more inventory slots, for you, for good." },
+	{ item = "de7eea5b-9262-476b-a5bb-238d0e91f81f", quantity = 1, cost = { [BEET] = 5 }, backpack = 2,
+		title = "Backpack Upgrade 2", text = "Another 10 inventory slots, for you, for good. Needs Backpack Upgrade 1 first." },
 }
 
 -- Bump when landmark worlds should be made again (a layout change): 2 = the

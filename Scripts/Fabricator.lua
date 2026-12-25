@@ -344,6 +344,17 @@ function Fabricator.server_onFixedUpdate( self )
 	if sm.game.getCurrentTick() % 40 == 11 and self.interactable.active ~= ( g_garagePowered == true ) then
 		self.interactable.active = g_garagePowered == true
 	end
+	-- Extras added to an upgrade after this save bought it (once per load)
+	if not self.sv.extrasChecked and g_recipeManager and sm.game.getCurrentTick() % 40 == 31 then
+		self.sv.extrasChecked = true
+		for _, upgrade in ipairs( UPGRADES ) do
+			if upgrade.extras and RecipeManager.Sv_IsUnlocked( upgrade.item ) then
+				for _, extra in ipairs( upgrade.extras ) do
+					if not RecipeManager.Sv_IsUnlocked( extra ) then RecipeManager.Sv_UnlockRecipe( extra ) end
+				end
+			end
+		end
+	end
 end
 
 function Fabricator.client_canInteract( self )
@@ -502,6 +513,28 @@ function Fabricator.cl_onClose( self )
 	self.cl.gui = nil
 end
 
+-- Blocks and parts an upgrade's recipe uses that are still locked in the tree
+-- themselves (their titles), so an unlock you can't craft with yet says so
+function Fabricator.cl_lockedIngredients( self, item )
+	local titles = {}
+	for name, set in pairs( g_craftingRecipeSets or {} ) do
+		local recipe = name:sub( 1, 9 ) == "craftbot_" and set.recipes[item]
+		if recipe then
+			for _, ingredient in ipairs( recipe.ingredientList ) do
+				local id = tostring( ingredient.itemId )
+				for _, upgrade in ipairs( UPGRADES ) do
+					if upgrade.item == id and not self:cl_isUnlocked( id ) then
+						titles[#titles + 1] = sm.shape.getShapeTitle( ingredient.itemId )
+						break
+					end
+				end
+			end
+			break
+		end
+	end
+	return titles
+end
+
 function Fabricator.cl_updateGui( self )
 	for _, anchor in ipairs( ENERGY_ANCHORS ) do
 		Gui.Available[anchor.name].value.Caption = anchor.colour .. tostring( self.cl.bank[anchor.name] or 0 )
@@ -543,6 +576,10 @@ function Fabricator.cl_updateGui( self )
 		status = InsufficientColor .. "Requires: " .. table.concat( missing, ", " )
 	else
 		status = MutedColor .. "Unlocks this schematic for the Craftbot."
+	end
+	local locked = self:cl_lockedIngredients( upgrade.item )
+	if #locked > 0 then
+		status = status .. "\n" .. InsufficientColor .. "Crafting it also needs (still locked): " .. table.concat( locked, ", " )
 	end
 	Gui.Description.Caption = status .. "\n\n#FFFFFF" .. sm.shape.getShapeDescription( uuid )
 	Gui.UnlockButton.Enabled = not unlocked and prerequisiteMet and self:cl_canAfford( upgrade )

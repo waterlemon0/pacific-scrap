@@ -98,6 +98,9 @@ progression are replaced by `Scripts/hideout_shop.lua` (functions copied onto
   the grid (`HIDEOUT_TRADES` in layouts.lua: item, quantity, cost in crates or
   farmers; a farmer buys 30 gas canisters);
 - `sv_n_shopTrade` spends the crates from the trader's container and gives the item;
+- a trade with `backpack = 1` or `2` is one of Survival's backpack upgrades (game
+  1.1): the player script checks it's their next one (`sv_e_requestBackpackUpgrade`)
+  and calls back `sv_e_confirmBackpackUpgrade`, our copy of which takes the crates;
 - every vacuumed crate sends `sv_e_crateDelivered` to the game (the Roadside
   Picnic quest); a caged farmer doesn't count.
 

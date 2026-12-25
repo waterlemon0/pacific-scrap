@@ -670,7 +670,9 @@ end
 -- What's standing on the pad: 0 = nothing finished, else the antenna's level
 -- (antennas finished before there were levels count as 1)
 local function PadAntennaLevel( self )
-	if not self.sv.saved.complete then return 0 end
+	-- (saved.complete can't tell: the antenna's blueprint brings its own, always
+	-- false. A finished antenna is locked, the pad to build on isn't.)
+	if not self.sv.saved.complete and self.shape:getBody():isBuildable() then return 0 end
 	return ( self.params and self.params.antennaLevel ) or 1
 end
 

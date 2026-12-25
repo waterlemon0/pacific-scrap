@@ -134,6 +134,9 @@ uuid, `ANTENNA_PAD_UUID`) uses the guide of whichever antenna quest is active
 locked, with `antennaLevel` in the pad's params, and the game hears
 `sv_e_antennaBuilt { level }`.
 
+- A finished antenna is recognised by its body being locked (`PadAntennaLevel`):
+  the pad's `saved.complete` stays false, because the blueprint brings its own
+  saved data, and its params are gone after a reload.
 - When Boost the Signal is active and an older antenna stands on the pad, it
   comes down: an explosion effect, a bare pad (`antenna_pad.json`) imported in
   its place and the old creation destroyed (`sv_e_antennaTornDown`). Then the

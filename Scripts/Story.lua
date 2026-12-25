@@ -67,7 +67,7 @@ end
 -- Outer Zone moved back before Raise the Antenna. 10: Gearing Up and Craftbot
 -- Online taken out. 11: Boost the Signal (the level 2 antenna) added after The
 -- Mid Zone.
-local STORY_VERSION = 11
+local STORY_VERSION = 12
 
 -- Quests taken out of the chain: dropped from saves that still have them
 local RETIRED_QUESTS = { "quest_story_arming", "quest_story_craftbot" }
@@ -191,6 +191,16 @@ function Game.sv_storyState( self )
 		self.sv.saved.story = story
 		self:sv_storyAdvance( true )
 	end
+	-- Boost the Signal used to complete itself with the first antenna: without
+	-- the second one built, they get to do it now
+	if story.version < 12 then
+		if story.chapter > 8 and not story.antenna2Built and not ( story.skipped and story.skipped.quest_story_antenna2 ) then
+			story.chapter = 8
+		end
+		story.version = 12
+		self.sv.saved.story = story
+		self:sv_storyAdvance( true )
+	end
 	return story
 end
 
@@ -257,7 +267,11 @@ function Game.sv_storyAdvance( self, quiet )
 			done = CallDone( story, quest ) and story.landmarks ~= nil and story.landmarks[quest.landmark] == true
 				and ( not quest.talk or ( story.talks ~= nil and story.talks[quest.talk] == true ) )
 		elseif quest.antenna then
-			done = ( quest.antenna == 2 and story.antenna2Built or story.antennaBuilt ) == true
+			if quest.antenna == 2 then
+				done = story.antenna2Built == true
+			else
+				done = story.antennaBuilt == true
+			end
 		else
 			done = story.escaped == true or ( story.deepest or 0 ) > 0
 		end
@@ -313,6 +327,13 @@ function Game.sv_storyUpdate( self )
 		if old and not self.sv.storyActivated["done_" .. old.name] then
 			self.sv.storyActivated["done_" .. old.name] = true
 			QuestManager.Sv_TryAbandonQuest( old.name )
+		end
+	end
+	-- Later chapters' aren't on yet (once a session: a save sent back a chapter)
+	if not self.sv.storyActivated.laterCleared then
+		self.sv.storyActivated.laterCleared = true
+		for i = story.chapter + 1, #STORY_QUESTS do
+			QuestManager.Sv_TryAbandonQuest( STORY_QUESTS[i].name )
 		end
 	end
 	-- (a quest with a phone call only shows once the call is over)

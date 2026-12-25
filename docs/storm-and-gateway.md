@@ -106,7 +106,7 @@ The effects live where they apply. Search for `HasCondition(` to find them:
    `survival_patches.lua` (`PatchedTryInsert`). Anchors sit in its container.
 2. **Activate**: wire a button or switch to it. When its parent turns on,
    `sv_activate` checks it holds at least the **gateway cost** (`GatewayCost(depth)`
-   = `JUNCTION_COST_BASE + (depth−1) × JUNCTION_COST_STEP`).
+   = `JUNCTION_COST_BASE + (depth−1) × JUNCTION_COST_STEP`, at most `JUNCTION_COST_MAX`).
 3. It asks the game (`sv_e_arcRequestCharge`). `Game.sv_whyNoGateway` refuses
    if you're not in the zone, a gateway is already open, or the junction has no
    stable exits. The reason is shown next to the device.

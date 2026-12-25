@@ -281,7 +281,7 @@ end
 
 -- Seconds of calm before the collapse for a stability percentage
 function StabilityToSeconds( stability )
-	return ( 16.2 * stability + 150 ) * STABILITY_TIME_SCALE
+	return math.max( ( 16.2 * stability + 150 ) * STABILITY_TIME_SCALE, STORM_MIN_STABLE_TIME )
 end
 
 

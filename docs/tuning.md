@@ -8,6 +8,7 @@ Values below are the current ones.
 | Setting | Value | Effect |
 |---|---|---|
 | `STORM_STABLE_TIME` | 300 s | Calm time before collapse (when the junction has no stability value) |
+| `STORM_MIN_STABLE_TIME` | 150 s | Least calm time a junction's stability gives (before the variation and Elevated Instability) |
 | `STORM_WARNING_TIME` | 60 s | Alarm this long before collapse |
 | `STORM_TIME_VARIATION` | 0.2 | ±20% per zone |
 | `STORM_DEPTH_TIME_STEP` / `STORM_DEPTH_MIN_FACTOR` | 0.12 / 0.4 | Calm time −12% per junction, down to 40% |
@@ -22,7 +23,7 @@ Values below are the current ones.
 | `STORM_MISSILES`, `STORM_MISSILE_INTERVAL`, `STORM_MISSILES_PER_VOLLEY` | on, 6 s, 2 | Seeker missiles outside the wall |
 | `STABILITY_TIME_SCALE` (JunctionMap.lua) | 0.4 | Scales the Route Planner's stability → seconds |
 | `CONDITION_UNSTABLE_TIME_FACTOR` (conditions.lua) | 0.5 | Elevated Instability |
-| `CONDITION_RAPID_SPEED_FACTOR` (conditions.lua) | 1.6 | Rapid Collapse |
+| `CONDITION_RAPID_SPEED_FACTOR` (conditions.lua) | 1.25 | Rapid Collapse, on top of the storm level 4 it also sets |
 
 ## Tiers, enemies, pods (`layouts.lua`)
 
@@ -51,6 +52,7 @@ Values below are the current ones.
 | Setting | Value | Effect |
 |---|---|---|
 | `JUNCTION_COST_BASE` / `JUNCTION_COST_STEP` | 2 / 1 | Anchors a gateway costs: 2 at depth 1, +1 per junction |
+| `JUNCTION_COST_MAX` | 6 | The most a gateway costs |
 | `ZONE_ANCHORS_MIN` / `MAX` | 2 / 7 | Anchors per zone (never fewer than the cost) |
 | `SEEDBOT_SEEDS` | table | Seeds the seedbots carry by zone tier (Outer veg, Mid fruit, Deep broccoli and pineapple) |
 | `ANCHOR_KIND_WEIGHTS` | table | Stable/unstable/corrupted chances by zone tier (Outer stable, Mid unstable, Deep corrupted) |

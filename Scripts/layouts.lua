@@ -27,6 +27,9 @@ LIFT_BLUEPRINTS = false
 -- the zone, or as soon as the gateway is opened, a storm wall closes in on the
 -- gateway. Outside it you take damage and seeker missiles come for you.
 STORM_STABLE_TIME = 5 * 60         -- seconds before the zone collapses on its own
+-- (a junction's stability never means less calm than this many seconds, before
+-- the variation and Elevated Instability: StabilityToSeconds, JunctionMap.lua)
+STORM_MIN_STABLE_TIME = 150
 STORM_WARNING_TIME = 60            -- seconds of warning before that (the alarm)
 STORM_TIME_VARIATION = 0.2         -- both of those vary by up to +-20% each zone
 -- Deeper junctions are less stable: the calm period shrinks by this much per
@@ -128,9 +131,11 @@ TRAVEL_HOURS_MAX = 3
 -- Energy anchors an ARC Device needs to open a gateway. Like Pacific Drive, the
 -- deeper the junction the more it costs: the first junction out of the garage
 -- costs JUNCTION_COST_BASE, each junction further adds JUNCTION_COST_STEP, up to
--- ZONE_ANCHORS_MAX (a zone always has at least as many anchors as it costs).
+-- JUNCTION_COST_MAX (a zone always has at least as many anchors as it costs;
+-- kept under ZONE_ANCHORS_MAX so a deep zone can have one to spare).
 JUNCTION_COST_BASE = 2
 JUNCTION_COST_STEP = 1
+JUNCTION_COST_MAX = 6
 ARC_ANCHORS_TO_OPEN = JUNCTION_COST_BASE -- fallback before the game has told the device
 -- Energy anchors come in three kinds (like Pacific Drive). They all power the
 -- ARC Device the same; the Fabricator takes all three as currency. Their
@@ -767,7 +772,7 @@ end
 
 -- Gateway cost (energy anchors) at a junction depth: 1 = first junction out of the garage
 function GatewayCost( depth )
-	return math.min( JUNCTION_COST_BASE + ( math.max( depth or 1, 1 ) - 1 ) * JUNCTION_COST_STEP, ZONE_ANCHORS_MAX )
+	return math.min( JUNCTION_COST_BASE + ( math.max( depth or 1, 1 ) - 1 ) * JUNCTION_COST_STEP, JUNCTION_COST_MAX, ZONE_ANCHORS_MAX )
 end
 
 -- Middle of a junction (or exit) cell

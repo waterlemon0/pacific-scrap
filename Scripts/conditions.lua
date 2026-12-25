@@ -68,7 +68,7 @@ ZONE_CONDITION_COUNTS = { { 0, 2 }, { 1, 2 }, { 1, 3 }, { 2, 3 }, { 2, 4 } }
 
 -- Effect strengths
 CONDITION_UNSTABLE_TIME_FACTOR = 0.5   -- calm period multiplier
-CONDITION_RAPID_SPEED_FACTOR = 1.6     -- storm wall speed multiplier
+CONDITION_RAPID_SPEED_FACTOR = 1.25    -- storm wall speed multiplier (on top of the storm level 4 it also sets)
 CONDITION_DAYLIGHT_TIME = 0.5          -- time of day held in the zone (0.5 = noon)
 CONDITION_NIGHT_TIME = 0.0             -- (0.0 = midnight)
 CONDITION_ANCHOR_SURGE = 3             -- extra anchors

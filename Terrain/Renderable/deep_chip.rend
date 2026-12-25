@@ -1,0 +1,100 @@
+{
+	"lodList": [
+		{
+			"mesh": "$SURVIVAL_DATA/Terrain/Mesh/Clumprock/env_clumprock_small02_lod0.fbx",
+			"minViewSize": 1000,
+			"subMeshMap": {
+				"rockwall": {
+					"custom": {
+						"color": "Color01",
+						"textureTiling": [
+							1.0,
+							1.0,
+							1.0,
+							1.0
+						]
+					},
+					"material": "AdaptiveScaleAO_Grunge",
+					"textureList": [
+						"$CONTENT_DATA/Terrain/Textures/Ground/zone_deep_veined.tga",
+						"$SURVIVAL_DATA/Terrain/Textures/Ground/gnd_lavarockglowing_asg.tga",
+						"$SURVIVAL_DATA/Textures/Tiled/Rock/t_tiled_primalrock_nor.tga",
+						"$SURVIVAL_DATA/Terrain/Textures/Ground/gnd_lavarockglowing_nor.tga"
+					]
+				}
+			}
+		},
+		{
+			"mesh": "$SURVIVAL_DATA/Terrain/Mesh/Clumprock/env_clumprock_small02_lod1.fbx",
+			"minViewSize": 800,
+			"subMeshMap": {
+				"rockwall": {
+					"custom": {
+						"color": "Color01",
+						"textureTiling": [
+							1.0,
+							1.0,
+							1.0,
+							1.0
+						]
+					},
+					"material": "AdaptiveScaleAO_Grunge",
+					"textureList": [
+						"$CONTENT_DATA/Terrain/Textures/Ground/zone_deep_veined.tga",
+						"$SURVIVAL_DATA/Terrain/Textures/Ground/gnd_lavarockglowing_asg.tga",
+						"$SURVIVAL_DATA/Textures/Tiled/Rock/t_tiled_primalrock_nor.tga",
+						"$SURVIVAL_DATA/Terrain/Textures/Ground/gnd_lavarockglowing_nor.tga"
+					]
+				}
+			}
+		},
+		{
+			"mesh": "$SURVIVAL_DATA/Terrain/Mesh/Clumprock/env_clumprock_small02_lod2.fbx",
+			"minViewSize": 600,
+			"subMeshMap": {
+				"rockwall": {
+					"custom": {
+						"color": "Color01",
+						"textureTiling": [
+							1.0,
+							1.0,
+							1.0,
+							1.0
+						]
+					},
+					"material": "AdaptiveScaleAO_Grunge",
+					"textureList": [
+						"$CONTENT_DATA/Terrain/Textures/Ground/zone_deep_veined.tga",
+						"$SURVIVAL_DATA/Terrain/Textures/Ground/gnd_lavarockglowing_asg.tga",
+						"$SURVIVAL_DATA/Textures/Tiled/Rock/t_tiled_primalrock_nor.tga",
+						"$SURVIVAL_DATA/Terrain/Textures/Ground/gnd_lavarockglowing_nor.tga"
+					]
+				}
+			}
+		},
+		{
+			"mesh": "$SURVIVAL_DATA/Terrain/Mesh/Clumprock/env_clumprock_small02_lod3.fbx",
+			"minViewSize": 8,
+			"subMeshMap": {
+				"rockwall": {
+					"custom": {
+						"color": "Color01",
+						"textureTiling": [
+							1.0,
+							1.0,
+							1.0,
+							1.0
+						]
+					},
+					"material": "AdaptiveScaleAO_Grunge",
+					"textureList": [
+						"$CONTENT_DATA/Terrain/Textures/Ground/zone_deep_veined.tga",
+						"$SURVIVAL_DATA/Terrain/Textures/Ground/gnd_lavarockglowing_asg.tga",
+						"$SURVIVAL_DATA/Textures/Tiled/Rock/t_tiled_primalrock_nor.tga",
+						"$SURVIVAL_DATA/Terrain/Textures/Ground/gnd_lavarockglowing_nor.tga"
+					]
+				}
+			}
+		}
+	]
+}

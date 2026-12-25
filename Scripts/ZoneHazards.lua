@@ -84,6 +84,8 @@ function ZoneHazards_SvSpawnCell( self, x, y )
 			for _, junction in ipairs( ( self.data and self.data.junctions ) or {} ) do
 				if ground and junction.position and DistanceFlat( junction.position, ground ) < HAZARD_SAFE_DISTANCE then close = true end
 			end
+			-- (nor inside the Deep Zone's rocks, or a Surge)
+			if DeepBlocked( self.sv.deepGroups, at.x, at.y, 8 ) then close = true end
 			if not close then ZoneHazards_SvPlace( self, kind, ground ) end
 		end
 	end

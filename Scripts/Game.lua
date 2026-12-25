@@ -170,6 +170,7 @@ function CreateZone( saved, depth, node, leaving )
 			features.biomeShare = ( tier.biomeShares and tier.biomeShares[zoneDepth] ) or tier.biomeShare
 			features.pools = tier.pools
 			features.mix = tier.mix
+			features.glass = tier.glass -- (the Deep Zone's rocks: deep_look.lua)
 			-- (flooded or not was rolled with the junction, so the map shows it:
 			-- node.wetland; without a junction, or one rolled before that, the
 			-- tier's chance)
@@ -182,7 +183,7 @@ function CreateZone( saved, depth, node, leaving )
 		end
 		-- (a pooled world keeps more spots for anchors than any one trip needs,
 		-- and all its roads)
-		local tiles, spawnCells, anchorCells, junctions, liquids, flats, pools, wet = ZoneLayout( pooling and ZONE_POOL_ANCHOR_SPOTS or anchorCount, biome, ruinRolls,
+		local tiles, spawnCells, anchorCells, junctions, liquids, flats, pools, wet, deep = ZoneLayout( pooling and ZONE_POOL_ANCHOR_SPOTS or anchorCount, biome, ruinRolls,
 			landmark and 3 or ( ( locked and not pooling ) and 1 or nil ), features, landmark )
 		if not pooling then
 			for i, cell in ipairs( anchorCells ) do
@@ -199,7 +200,9 @@ function CreateZone( saved, depth, node, leaving )
 			paint = not landmark and ZoneTierOf( zoneDepth ).paint or nil,
 			foliage = not landmark and ZoneTierOf( zoneDepth ).foliage or nil,
 			startLoot = depth <= START_LOOT_DEPTH or nil,
-			wet = wet
+			wet = wet,
+			-- (only worlds made with it look and play like glass: older ones have none)
+			deep = deep and PackDeep( deep ) or nil
 		}, math.random( 1073741823 ) )
 		saved.zoneSpawnCells = spawnCells
 		saved.zoneLiquidCells = liquids -- (gateways stay off these)
@@ -1395,7 +1398,9 @@ function Game.sv_stormSpeed( self, base )
 	if HasCondition( self.sv.saved.zoneConditions, "rapid" ) then
 		speed = speed * CONDITION_RAPID_SPEED_FACTOR
 	end
-	return speed
+	-- (the tier's top speed, if it has one: a far gateway then gives more time)
+	local top = ZoneTierOf( self.sv.saved.zoneDepth or depth ).stormMaxSpeed
+	return top and math.min( speed, top ) or speed
 end
 
 function Game.sv_startStorm( self, center, r0, speed )

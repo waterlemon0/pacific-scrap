@@ -1,5 +1,6 @@
 dofile( "$SURVIVAL_DATA/Scripts/terrain/terrain_util2.lua" )
 dofile( "$CONTENT_DATA/Scripts/tilepack.lua" )
+dofile( "$CONTENT_DATA/Scripts/deep_look.lua" )
 dofile( "$GAME_DATA/Scripts/terrain/terrain_prepare_cell_util.lua" )
 dofile( "$CONTENT_DATA/Scripts/terrain_random_tables.lua" )
 
@@ -61,6 +62,8 @@ function Create( xMin, xMax, yMin, yMax, seed, data )
 	g_cellData.wet = ( data and data.wet ) or ( g_initData and g_initData.wet )
 	-- ...and its plants (ZONE_TIERS foliage): grass swapped, leaves recoloured
 	g_cellData.foliage = ( data and data.foliage ) or ( g_initData and g_initData.foliage )
+	-- The Deep Zone's glass ground, rocks and crystals (deep_look.lua): where its groups stand
+	g_cellData.deep = ( data and data.deep ) or ( g_initData and g_initData.deep )
 	-- The first junctions use Survival's starting-area loot (GetTagsForCell)
 	g_cellData.startLoot = ( data and data.startLoot ) or ( g_initData and g_initData.startLoot )
 	for _, tile in ipairs( tiles ) do
@@ -558,7 +561,11 @@ local function WetBerm( x, y, h )
 end
 
 function GetHeightAt( x, y, lod )
-	local h = sm.terrainTile.getHeightAt( GetTileLoadParamsFromWorldPos( x, y, lod ) ) + GetElevation( x, y )
+	local h = sm.terrainTile.getHeightAt( GetTileLoadParamsFromWorldPos( x, y, lod ) )
+	if g_cellData and g_cellData.deep then
+		h = h * DeepBumps( g_cellData.deep, x, y )
+	end
+	h = h + GetElevation( x, y )
 	if g_cellData and g_cellData.wet then
 		h = WetBerm( x, y, h )
 	end
@@ -583,7 +590,40 @@ function GetColorAt( x, y, lod )
 	return r, g, b
 end
 
+-- The Deep Zone: the road stays, everything else is glass, glowing in streaks.
+-- (The eight numbers are how much of each ground material, in the material set's
+-- order: concrete, sand, stone, dirt, weeds, rough stone, hay, bright grass;
+-- what's left is grass. In zone_deep.json weeds is the glowing glass and dirt,
+-- rough stone, hay and the grasses the dark one: Terrain/make_ground.py.)
+-- (The burnt forest tiles have odd bits of paving: those turn to glass too.)
+local function GlassMaterialAt( x, y, lod )
+	if OutsideMap( x, y ) then
+		return 0, 0, 0, 1, 0, 0, 0, 0
+	end
+	local uid = GetCellTileUidAndOffset( GetCell( x, y ) )
+	local concrete, sand, stone = sm.terrainTile.getMaterialAt( GetTileLoadParamsFromWorldPos( x, y, lod ) )
+	concrete, sand, stone = concrete or 0, sand or 0, stone or 0
+	if concrete > 0 then
+		local path = GetTilePath( uid )
+		if path:find( "/burnt_forest/", 1, true ) then
+			concrete = 0
+		elseif path:find( "Road(0101)_Burnt", 1, true ) or path:find( "Road(0011)_Burnt", 1, true ) then
+			-- (and beside their roads: straight through the middle, or a quarter circle)
+			local cellX, cellY = GetCell( x, y )
+			local rx, ry = InverseRotateLocal( cellX, cellY, x - cellX * CELL_SIZE, y - cellY * CELL_SIZE )
+			local off = path:find( "(0101)_B", 1, true ) and math.abs( ry - 32 ) or math.abs( math.sqrt( ( 64 - rx ) ^ 2 + ( 64 - ry ) ^ 2 ) - 32 )
+			if off > 18 then concrete = 0 end
+		end
+	end
+	local open = math.max( 1 - concrete - ( sand + stone ) * 0.7, 0 )
+	local glow = open > 0 and DeepVeins( g_cellData.deep, x, y, ( g_cellData.seed or 0 ) % 10000 ) or 0
+	return concrete, sand * ( 1 - glow ), stone * ( 1 - glow ), open * ( 1 - glow ), open * glow, 0, 0, 0
+end
+
 function GetMaterialAt( x, y, lod )
+	if g_cellData and g_cellData.deep then
+		return GlassMaterialAt( x, y, lod )
+	end
 	if g_cellData and g_cellData.edge and OutsideMap( x, y ) then
 		-- (rock and dirt: the ground material set's stone, dirt and rough stone)
 		local n = 0.5 + 0.5 * sm.noise.perlinNoise2d( x / 60, y / 60, 91 )
@@ -597,6 +637,8 @@ end
 -- list, then Survival's) that the foliage swaps; rocks, flowers, road bits stay
 local GRASS_CLUTTER = {}
 for _, i in ipairs( { 0, 1, 2, 3, 4, 10, 11, 13, 15, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 28, 42 } ) do GRASS_CLUTTER[i] = true end -- (42: the green seaweed)
+-- Small blue crystals (env_clutter_micromineralbue, mineralblue)
+local DEEP_CLUTTER = { 58, 59, 82, 58, 83, 59, 84 }
 -- Survival's trees (their colour tints the leaves)
 local TREE_UUIDS = {}
 for _, id in ipairs( {
@@ -620,6 +662,14 @@ function GetClutterIdxAt( x, y )
 		local idx = sm.terrainTile.getClutterIdxAt( uid, tileCellOffsetX, tileCellOffsetY, rx, ry )
 		-- The tier's plants instead of the grass, in patches (x, y: half-metres)
 		local foliage = g_cellData.foliage
+		-- (the Deep Zone's glass: no grass, small crystals where it glows most)
+		if g_cellData.deep and GRASS_CLUTTER[idx] then
+			local roll = ( x * 73856 + y * 19349 ) % 101
+			if roll < 34 and DeepVeins( g_cellData.deep, x * 0.5, y * 0.5, ( g_cellData.seed or 0 ) % 10000 ) > 0.6 then
+				return DEEP_CLUTTER[roll % #DEEP_CLUTTER + 1]
+			end
+			return -1
+		end
 		if foliage and foliage.clutter and GRASS_CLUTTER[idx] then
 			local n = 0.5 + 0.5 * sm.noise.perlinNoise2d( x / 30, y / 30, 5113 )
 			return foliage.clutter[math.min( math.floor( n * #foliage.clutter ) + 1, #foliage.clutter )]
@@ -631,6 +681,9 @@ end
 
 -- Footstep / impact sound material
 function GetEffectMaterialAt( x, y )
+	if g_cellData and g_cellData.deep then
+		return "Rock"
+	end
 	return "Grass"
 end
 
@@ -708,6 +761,16 @@ function GetAssetsForCell( cellX, cellY, lod )
 				if asset.colors.bark and foliage.bark then asset.colors.bark = sm.color.new( foliage.bark ) end
 			end
 		end
+	end
+	-- The Deep Zone: its rocks and crystals, and nothing else where they stand
+	if g_cellData.deep then
+		for i = #assets, 1, -1 do
+			local pos = assets[i].pos
+			if DeepClear( g_cellData.deep, cellX * CELL_SIZE + pos.x, cellY * CELL_SIZE + pos.y ) then
+				table.remove( assets, i )
+			end
+		end
+		concat( assets, DeepAssetsInCell( g_cellData.deep, cellX, cellY, GetHeightAt ) )
 	end
 	for _, pool in ipairs( PoolsInCell( cellX, cellY ) ) do
 		assets[#assets + 1] = { uuid = pool.asset or CHEMICALS_ASSET, pos = pool.pos, rot = pool.rot, scale = pool.scale, colors = {}, tags = {} }
@@ -792,6 +855,15 @@ function GetHarvestablesForCell( cellX, cellY, lod )
 		for i, harvestable in ipairs( harvestables ) do
 			if harvestable.color and TREE_UUIDS[tostring( harvestable.uuid )] then
 				harvestable.color = FoliageLeaves( cellX * 13 + cellY * 7 + i )
+			end
+		end
+	end
+	-- (the Deep Zone: no trees inside its rocks and Surges)
+	if g_cellData.deep then
+		for i = #harvestables, 1, -1 do
+			local pos = harvestables[i].pos
+			if DeepClear( g_cellData.deep, cellX * CELL_SIZE + pos.x, cellY * CELL_SIZE + pos.y ) then
+				table.remove( harvestables, i )
 			end
 		end
 	end

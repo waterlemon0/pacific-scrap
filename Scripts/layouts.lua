@@ -1,4 +1,5 @@
 dofile( "$CONTENT_DATA/Scripts/conditions.lua" )
+dofile( "$CONTENT_DATA/Scripts/deep_look.lua" )
 
 -- Settings, world sizes and tile layouts for the garage and the zone.
 -- Tiles are survival's own, picked and rotated per 64m cell the same way the
@@ -325,10 +326,12 @@ ZONE_TIERS = {
 		-- Zone's wetland; chance = how often)
 		wetland = { chance = 0.15, liquid = "water", share = { [0] = 0.4, 0.44, 0.48, 0.52, 0.56 }, cover = 0.65, depth = 1.2 },
 		stormDamage = 1, -- (a second, outside the storm wall; STORM_DAMAGE_PER_SECOND if not set)
+		stormMaxSpeed = false, -- (m/s: a top speed for the closing wall, as the Deep Zone has; off here)
 		missiles = { miss = { 5, 9 }, volley = 1, interval = 8 } },
 	{ name = "mid", title = "Mid Zone", first = 4, last = 6, music = 8, stormMusic = 6,
 		liquid = "chemicals", biomeShare = 0.28, hills = { amplitude = 20.0, scale = 140.0 },
 		stormDamage = 3,
+		stormMaxSpeed = false, -- (off, as in the Outer Zone)
 		-- wetland: most of the open ground flooded with shallow chemicals, in big
 		-- connected stretches, over the roads too (terrain.lua WetDip). liquid =
 		-- water, chemicals or oil; chance = how often a zone has it (always if
@@ -360,10 +363,18 @@ ZONE_TIERS = {
 			{ "97efd943-d176-479a-a6f4-46373327ddcd", 2 }, -- tapebot_yellow
 		} } },
 	{ name = "deep", title = "Deep Zone", first = 7, last = 9, music = 8, stormMusic = 6,
-		-- all burnt forest, with very steep hills. (mix: the second biome instead
+		-- glass: black glass ground, hanging rocks, crystals, the Heart and the
+		-- Surges (DEEP_* below, docs/deep-zone.md), on worlds made from now on
+		glass = true, worldClass = "ZoneWorldDeep",
+		-- (green bushes and trees along the open-ground roads: ashen violet)
+		foliage = { leaves = { "3A2F58FF", "2E2A48FF", "2C4650FF", "46365EFF" }, bark = "2A2536FF" },
+		-- stormMaxSpeed: the closing storm wall is never faster than this (m/s), so
+		-- a far gateway gives more time. false or not set: no limit (Outer, Mid)
+		stormMaxSpeed = 11,
+		-- all burnt forest, on long high hills. (mix: the second biome instead
 		-- of meadow, whole cells; burnt both ways makes it all burnt forest, with
 		-- an open road tile where it has none for a road's shape)
-		liquid = "oil", biomeShare = 0.6, mix = "burnt", hills = { amplitude = 55.0, scale = 170.0 },
+		liquid = "oil", biomeShare = 0.6, mix = "burnt", hills = { amplitude = 34.0, scale = 260.0 },
 		-- now and then a zone is partly flooded with oil (see the Mid Zone's wetland)
 		wetland = { chance = 0.15, liquid = "oil", share = { [0] = 0.36, 0.4, 0.44, 0.48, 0.52 }, cover = 0.65, depth = 1.6 },
 		stormDamage = 5,
@@ -378,6 +389,33 @@ ZONE_TIERS = {
 			{ "c3d31c47-0c9b-4b07-9bd4-8f022dc4333e", 1 }, -- tapebot_red (explosive)
 		} } },
 }
+-- The Deep Zone's glass worlds (deep_look.lua, ZoneSurge.lua) ---------------------
+-- How many of each group of rocks a zone tries to have (fewer if there's no room)
+DEEP_COUNT = { gate = 4, stair = 5, family = 7, field = 6, lone = 9 }
+DEEP_ROAD_CLEAR = 17         -- metres from the middle of a road (it's 11 wide each side) nothing solid stands
+DEEP_LANDING_CLEAR = 130     -- metres round where you land with no Surge
+DEEP_FIELD_RADIUS = 17       -- metres: a crystal field's Surge
+DEEP_HEART_RADIUS = 32       -- ...and the Heart's
+DEEP_HEART_ANCHOR = 25       -- metres from the Heart its anchor stands
+DEEP_HEART_KIND = "corrupted" -- the Heart's anchor (one more than the Route Planner shows)
+DEEP_HEART_PODS = 2          -- supply pods at the Heart's foot...
+DEEP_FIELD_POD_CHANCE = 0.5  -- ...and the chance of one in a crystal field
+-- Surges: calm, then the ring rises and hums (the warning), then a soft pulse.
+-- Seconds. Taking the Heart's anchor makes its calm shorter for the rest of the trip.
+SURGE_CALM = 9
+SURGE_HEART_CALM = 12
+SURGE_HEART_CALM_TAKEN = 6
+SURGE_CHARGE = 4
+SURGE_PULSE = 1.2            -- how long the light takes to swell and fade
+SURGE_DAMAGE = 25            -- on foot...
+SURGE_SEAT_DAMAGE = 8        -- ...and in a seat
+SURGE_PUSH = 5               -- m/s: a car (or you) is pushed outwards this hard
+-- Robots gather by the places worth going to: the chance (and distance, metres)
+-- of some in a cell near a Surge, and elsewhere (instead of the tier's chance)
+DEEP_ENEMY_NEAR = { chance = 0.75, distance = 90 }
+DEEP_ENEMY_CHANCE = 0.2
+DEEP_RENDER_SETTINGS = "$CONTENT_DATA/Render/zone_deep.rendersettings" -- its sky and air
+
 ZONE_ENEMY_SAFE_DISTANCE = 110 -- robots never appear this close to a player
 -- Arriving in a zone: the cells where you land load before you're there, so
 -- nothing of ours spawns in them, and for a while after you arrive any robot
@@ -1416,6 +1454,186 @@ local function PickPondPoints( grid, corners, taken, junctionAt, count )
 	return picked
 end
 
+-- The Deep Zone's groups of rocks (deep_look.lua) -------------------------------
+
+-- Metres from the middle of the nearest road. The road tiles all run the same
+-- way: straight through the middle, or a quarter circle round the corner.
+local function RoadDistance( grid, px, py )
+	local cx, cy = math.floor( px / 64 ), math.floor( py / 64 )
+	local best = math.huge
+	for y = cy - 2, cy + 2 do
+		for x = cx - 2, cx + 2 do
+			local o = grid.get( x, y )
+			if o then
+				local lx, ly = px - x * 64, py - y * 64
+				if Degree( o ) == 2 and not IsStraight( o ) then
+					local kx, ky = lx - ( o.e == 1 and 64 or 0 ), ly - ( o.n == 1 and 64 or 0 )
+					-- (the part of the circle inside the cell, else its two ends)
+					if lx >= 0 and lx <= 64 and ly >= 0 and ly <= 64 then
+						best = math.min( best, math.abs( math.sqrt( kx * kx + ky * ky ) - 32 ) )
+					end
+					for _, e in ipairs( { { o.e == 1 and 64 or 0, 32 }, { 32, o.n == 1 and 64 or 0 } } ) do
+						best = math.min( best, math.sqrt( ( lx - e[1] ) ^ 2 + ( ly - e[2] ) ^ 2 ) )
+					end
+				else
+					local function line( x1, y1, x2, y2 )
+						local dx, dy = math.max( x1 - lx, 0, lx - x2 ), math.max( y1 - ly, 0, ly - y2 )
+						best = math.min( best, math.sqrt( dx * dx + dy * dy ) )
+					end
+					if o.w == 1 then line( 0, 32, 32, 32 ) end
+					if o.e == 1 then line( 32, 32, 64, 32 ) end
+					if o.s == 1 then line( 32, 0, 32, 32 ) end
+					if o.n == 1 then line( 32, 32, 32, 64 ) end
+				end
+			end
+		end
+	end
+	return best
+end
+
+-- Whether a cell is flooded (ZoneLayout's wetland)
+local function WetCell( wet, x, y )
+	local i, j = x - wet.x0, y - wet.y0
+	if i < 0 or j < 0 or i >= wet.w or j >= wet.h then return false end
+	local k = j * wet.w + i + 1
+	return wet.bits:sub( k, k ) == "1"
+end
+
+-- Which way the nearest road is from a spot (degrees)
+local function RoadDirection( grid, px, py )
+	local best, angle = math.huge, 0
+	for a = 0, 345, 15 do
+		local d = RoadDistance( grid, px + math.cos( math.rad( a ) ) * 30, py + math.sin( math.rad( a ) ) * 30 )
+		if d < best then best, angle = d, a end
+	end
+	return angle
+end
+
+-- blocked( cellX, cellY ): something's there already (buildings, junctions,
+-- anchors, liquids). Adds level ground under the Surges to flats, and the
+-- cells anything stands in to liquids (no gateway there). Returns the groups.
+local function PlaceDeep( grid, blocked, spawnCells, flats, liquids )
+	local groups = {}
+	-- Whether a circle on the ground touches a taken cell
+	local function free( x, y, reach )
+		for cy = math.floor( ( y - reach ) / 64 ), math.floor( ( y + reach ) / 64 ) do
+			for cx = math.floor( ( x - reach ) / 64 ), math.floor( ( x + reach ) / 64 ) do
+				if blocked( cx, cy ) then
+					local dx = math.max( cx * 64 - x, 0, x - ( cx + 1 ) * 64 )
+					local dy = math.max( cy * 64 - y, 0, y - ( cy + 1 ) * 64 )
+					if dx * dx + dy * dy < reach * reach then return false end
+				end
+			end
+		end
+		return true
+	end
+	local function landing( x, y )
+		local best = math.huge
+		for _, c in ipairs( spawnCells ) do
+			best = math.min( best, math.sqrt( ( x - ( c.x + 0.5 ) * 64 ) ^ 2 + ( y - ( c.y + 0.5 ) * 64 ) ^ 2 ) )
+		end
+		return best
+	end
+	local function apart( x, y, reach, extra )
+		for _, g in ipairs( groups ) do
+			local far = g.reach + reach + ( extra or 0 )
+			if ( x - g.x ) ^ 2 + ( y - g.y ) ^ 2 < far * far then return false end
+		end
+		return true
+	end
+	local function add( kind, x, y, yaw, surge )
+		x, y = math.floor( x + 0.5 ), math.floor( y + 0.5 )
+		local reach = math.max( DEEP_GROUPS[kind].reach, surge or 0 )
+		local group = { kind = kind, x = x, y = y, yaw = math.floor( yaw ), seed = math.random( 1, 99999 ), surge = surge, reach = reach }
+		-- (what looks for the ground from above, a landing or an anchor, must not find a rock)
+		if not DeepClearAbove( group, blocked ) then return false end
+		groups[#groups + 1] = group
+		if surge then
+			flats[#flats + 1] = { x = x, y = y, r = surge + 4 }
+		end
+		if reach > 0 and kind ~= "gate" then
+			for cy = math.floor( ( y - reach ) / 64 ), math.floor( ( y + reach ) / 64 ) do
+				for cx = math.floor( ( x - reach ) / 64 ), math.floor( ( x + reach ) / 64 ) do
+					liquids[#liquids + 1] = { x = cx, y = cy }
+				end
+			end
+		elseif kind == "gate" then
+			liquids[#liquids + 1] = { x = math.floor( x / 64 ), y = math.floor( y / 64 ) }
+		end
+		return true
+	end
+	local lo, hi = ( ZONE_CELL_MIN + 2 ) * 64, ( ZONE_CELL_MAX - 1 ) * 64
+	local function somewhere( margin )
+		return lo + margin + math.random() * ( hi - lo - 2 * margin ), lo + margin + math.random() * ( hi - lo - 2 * margin )
+	end
+
+	-- The Heart first, it needs the most room: well inside the zone, a drive
+	-- from where you land, off the road but in sight of it
+	for try = 1, 600 do
+		local x, y = somewhere( try < 300 and 320 or 120 )
+		local road = RoadDistance( grid, x, y )
+		if road > DEEP_HEART_RADIUS + DEEP_ROAD_CLEAR and ( road < 120 or try > 450 ) and landing( x, y ) > ( try < 300 and 420 or 260 )
+			and free( x, y, DEEP_HEART_RADIUS + 4 ) and add( "heart", x, y, RoadDirection( grid, x, y ), DEEP_HEART_RADIUS ) then
+			break
+		end
+	end
+	-- Gates, on straight roads: the rocks stand at both sides
+	local straights = {}
+	grid.each( function( x, y, o )
+		if IsStraight( o ) then straights[#straights + 1] = { x = x, y = y, along = o.e == 1 and 0 or 90 } end
+	end )
+	-- (pairs: no fixed order, so sorted before picking)
+	table.sort( straights, function( a, b ) return a.y < b.y or ( a.y == b.y and a.x < b.x ) end )
+	local count = 0
+	while count < DEEP_COUNT.gate and #straights > 0 do
+		local c = table.remove( straights, math.random( #straights ) )
+		local x, y = ( c.x + 0.5 ) * 64, ( c.y + 0.5 ) * 64
+		local sx, sy = c.along == 0 and 0 or 1, c.along == 0 and 1 or 0
+		-- (the cells at its sides take the rocks: nothing there, no other road)
+		local sides = not blocked( c.x, c.y )
+		for _, d in ipairs( { -1, 1 } ) do
+			sides = sides and not blocked( c.x + sx * d, c.y + sy * d ) and not grid.get( c.x + sx * d, c.y + sy * d )
+		end
+		if sides and landing( x, y ) > 100 and apart( x, y, DEEP_GROUPS.gate.reach, 170 )
+			and add( "gate", x, y, c.along + math.random( 0, 1 ) * 180 ) then
+			count = count + 1
+		end
+	end
+	-- The rest: near enough to a road to be driven past
+	for _, spec in ipairs( { { "field", 26, 90, 40 }, { "stair", 0, 110, 90 }, { "family", 0, 80, 40 } } ) do
+		local kind, extra, far, spread = spec[1], spec[2], spec[3], spec[4]
+		local surge = kind == "field" and DEEP_FIELD_RADIUS or nil
+		local reach = math.max( DEEP_GROUPS[kind].reach, surge or 0 )
+		count = 0
+		for _ = 1, 500 do
+			if count >= DEEP_COUNT[kind] then break end
+			local x, y = somewhere( 20 )
+			local road = RoadDistance( grid, x, y )
+			if road > reach + DEEP_ROAD_CLEAR and road < reach + far and landing( x, y ) > ( surge and DEEP_LANDING_CLEAR or 60 ) + reach
+				and free( x, y, reach + 2 ) and apart( x, y, reach, spread ) and add( kind, x, y, math.random( 0, 359 ), surge ) then
+				count = count + 1
+			end
+		end
+	end
+	-- Rocks high up on their own: anywhere but over a landing spot, a junction
+	-- or an anchor (those look for the ground from above)
+	count = 0
+	for _ = 1, 300 do
+		if count >= DEEP_COUNT.lone then break end
+		local x, y = somewhere( -60 )
+		if landing( x, y ) > 110 and free( x, y, 75 ) then
+			local clear = true
+			for _, g in ipairs( groups ) do
+				if ( x - g.x ) ^ 2 + ( y - g.y ) ^ 2 < ( g.kind == "lone" and 260 or 130 ) ^ 2 then clear = false end
+			end
+			if clear and add( "lone", x, y, math.random( 0, 359 ) ) then
+				count = count + 1
+			end
+		end
+	end
+	return groups
+end
+
 -- Returns the tile list, the cells to land the car on, the anchor cells, the
 -- junctions and the liquid cells (water, oil, chemicals: no gateways there).
 -- exitCount: how many exit roads (each ending in a junction); default random.
@@ -1633,7 +1851,15 @@ function ZoneLayout( anchorCount, biomeName, ruinRolls, exitCount, features, lan
 	end
 	-- The forest ring on the mountains outside (WORLD_RING)
 	ForestRing( tiles, ZONE_CELL_MIN, ZONE_CELL_MAX, deepTiles )
-	return tiles, spawnCells, anchorCells, junctions, liquids, flats, pools, wet
+	-- The Deep Zone's rocks and crystals (features.glass), round everything else
+	local deep
+	if features.glass then
+		deep = PlaceDeep( grid, function( x, y )
+			local key = x .. "," .. y
+			return ( taken[key] or junctionAt[key] or extras[key] or covered[key] or avoid[key] or ( wet and WetCell( wet, x, y ) ) ) and true or false
+		end, spawnCells, flats, liquids )
+	end
+	return tiles, spawnCells, anchorCells, junctions, liquids, flats, pools, wet, deep
 end
 
 -- The rolling hills at a junction depth: the tier's (ZONE_TIERS hills), a bit

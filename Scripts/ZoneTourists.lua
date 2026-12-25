@@ -52,7 +52,7 @@ function ZoneTourists_SvSpawnCell( self, x, y )
 	local chance = ( TOURIST_CELL_CHANCE[tier] or 0 ) * ( 1 + TOURIST_ANOMALY_BONUS * ( trip.anomalies or 0 ) )
 	if self.sv.saved.retired or ( self.data and self.data.landmark ) or math.random() > chance then return end
 	local ground = self:sv_terrainBelow( sm.vec3.new( ( x + 0.2 + math.random() * 0.6 ) * 64, ( y + 0.2 + math.random() * 0.6 ) * 64, 0 ) )
-	if not ground then return end
+	if not ground or DeepBlocked( self.sv.deepGroups, ground.x, ground.y, 6 ) then return end
 	for _, player in ipairs( sm.player.getAllPlayers() ) do
 		local character = player.character
 		if character and sm.exists( character ) and character:getWorld() == self.world

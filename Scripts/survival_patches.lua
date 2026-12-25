@@ -257,7 +257,10 @@ end
 -- and a "pacific_colors" block ({ day = {r,g,b}, night = {r,g,b}, sky = { start,
 -- end, falloff, top, middle, bottom } }): the fog takes the colour for the time
 -- of day, and the horizon light paints the far distance and the sky with it so
--- the skybox disappears into the fog too.
+-- the skybox disappears into the fog too. (near / far: how thick the fog is
+-- close by and far off, 0.6 and 1 if not set. sky.top_color, middle_color,
+-- bottom_color = { day, night }: colours of their own for the sky's top, its
+-- middle and the horizon, as in the Deep Zone.)
 local RENDER_FADE_TICKS = 40 * 3
 g_pacificWorldRender = g_pacificWorldRender or {}
 local loadedRenderSettings = {}
@@ -331,7 +334,7 @@ local function PatchedMixRenderSettings( self, fromSettings, toSettings, t )
 				end
 				fog = shallowcopy( fog )
 				fog.vertical_fog = shallowcopy( fog.vertical_fog )
-				fog.start_color, fog.end_color = tod( 0.6 ), tod( 1.0 )
+				fog.start_color, fog.end_color = tod( colors.near or 0.6 ), tod( colors.far or 1.0 )
 				fog.vertical_fog.start_color, fog.vertical_fog.end_color = tod( 1.0 ), tod( 0.0 )
 				fog.selective_override = shallowcopy( fog.selective_override or {} )
 				fog.selective_override.start_color, fog.selective_override.end_color = true, true
@@ -339,8 +342,14 @@ local function PatchedMixRenderSettings( self, fromSettings, toSettings, t )
 				fog.vertical_fog.selective_override.start_color, fog.vertical_fog.selective_override.end_color = true, true
 				local sky = colors.sky
 				if sky then
+					-- (a part of the sky with its own colours, else the fog's)
+					local function part( own, alpha )
+						if not own then return tod( alpha ) end
+						return sm.color.new( sm.util.lerp( own.night[1], own.day[1], d ), sm.util.lerp( own.night[2], own.day[2], d ),
+							sm.util.lerp( own.night[3], own.day[3], d ), alpha )
+					end
 					mix.horizon_light = self:cl_mixHorizonLight( mix.horizon_light, {
-						top_color = tod( sky.top ), middle_color = tod( sky.middle ), bottom_color = tod( sky.bottom ),
+						top_color = part( sky.top_color, sky.top ), middle_color = part( sky.middle_color, sky.middle ), bottom_color = part( sky.bottom_color, sky.bottom ),
 						direction = sm.vec3.new( 0, 0, -1 ), start = sky.start, ["end"] = sky["end"], falloff = sky.falloff,
 					}, w )
 				end

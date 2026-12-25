@@ -584,6 +584,24 @@
 			}
 		]
 	},
+	"PacificScrap - GlowTeal": {
+		"effectList": [
+			{
+				"offset": [ 0.0, 0.0, 0.0 ],
+				"renderable": [ "$CONTENT_DATA/Effects/Renderable/pacific_glow_teal.rend" ],
+				"type": "renderable"
+			}
+		]
+	},
+	"PacificScrap - SurgeDome": {
+		"effectList": [
+			{
+				"offset": [ 0.0, 0.0, 0.0 ],
+				"renderable": [ "$CONTENT_DATA/Effects/Renderable/pacific_surge_dome.rend" ],
+				"type": "renderable"
+			}
+		]
+	},
 	"PacificScrap - TouristHead": {
 		"effectList": [
 			{

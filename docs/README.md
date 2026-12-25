@@ -99,6 +99,8 @@ other files add to the same `Game` class or are loaded by the world scripts.
 | `Bunny.lua` + `ZoneBunnies.lua` | Bunnies that latch onto the car ([zones.md](zones.md)). |
 | `Tourist.lua` + `ZoneTourists.lua` | Tourists: dummies that move when nobody looks, and explode ([anomalies.md](anomalies.md)). |
 | `ZoneHazards.lua` | Anomalies that stay in one place: the swirl and the shaker ([anomalies.md](anomalies.md)). |
+| `deep_look.lua` | The Deep Zone's rock and crystal groups and glowing ground, for `layouts.lua` and `terrain.lua` ([deep-zone.md](deep-zone.md)). |
+| `ZoneSurge.lua` | The Deep Zone's Surges and the Heart ([deep-zone.md](deep-zone.md)). |
 | `StoryQuests.lua`, `Zone*Quest.lua` | Quest objects: they only mirror text the game script publishes onto the HUD tracker. |
 | `Player.lua` | Survival player plus loading blueprints onto the lift. |
 | `wide_gui.lua` | Stretches the Hideout-style menu across the screen (Fabricator, map). |
@@ -122,6 +124,8 @@ Other folders that matter:
 | `Gui/Language/English/inventoryDescriptions.json` | Item names and descriptions |
 | `Tools/make_icon_mod.py` | Item icons: the Mod Tool's icon generator runs out of graphics memory on the whole mod (blank textures, ~20 min), so it makes a small local parts mod, `Mods/PacificScrap_Icons`, to create the icons in, then `collect` copies `Gui/IconMap.png/.xml` back. Never uploaded. |
 | `Render/zone.rendersettings` | Zone fog look |
+| `Render/zone_deep.rendersettings` | The Deep Zone's sky and air |
+| `Terrain/make_deep_rocks.py` | Makes the Deep Zone's rock and crystal assets (Survival's meshes, our colours, drawn from further away) |
 
 ## How the pieces talk
 

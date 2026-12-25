@@ -3,6 +3,10 @@
       {
          "assetSet": "$CONTENT_DATA/Terrain/Database/AssetSets/example.assetset",
          "categories": []
+      },
+      {
+         "assetSet": "$CONTENT_DATA/Terrain/Database/AssetSets/deep.assetset",
+         "categories": []
       }
    ]
 }

@@ -1,0 +1,28 @@
+{
+	"lodList": [
+		{
+			"mesh": "$SURVIVAL_DATA/Terrain/Mesh/Iceformation/env_iceformation_spike01.fbx",
+			"minViewSize": 8,
+			"subMeshMap": {
+				"m_icecracked": {
+					"custom": {
+						"color": "Color",
+						"glassOpaque": {
+							"aoMultiplier": 1.0,
+							"responsiveGlow": 0.800000012,
+							"transmission": 0.75
+						}
+					},
+					"material": "GlassOpaque",
+					"textureList": [
+						"$CONTENT_DATA/Terrain/Textures/zone_deep_crystal.tga",
+						"$SURVIVAL_DATA/Textures/Tiled/Ice/t_tiled_icecracked_asg.tga",
+						"$SURVIVAL_DATA/Textures/Tiled/Ice/t_tiled_icecracked_nor.tga",
+						"",
+						"$SURVIVAL_DATA/Textures/Lightcap/t_mineralblue_lcap.tga"
+					]
+				}
+			}
+		}
+	]
+}

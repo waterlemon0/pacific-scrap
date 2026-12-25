@@ -1,0 +1,121 @@
+{
+	"assetListRenderable": [
+		{
+			"uuid": "0b0dd6a8-5d1c-4e0f-9a51-6b1f0c7e2a01",
+			"name": "Pacific Deep Rock Tall",
+			"renderable": "$CONTENT_DATA/Terrain/Renderable/deep_tall.rend",
+			"col": "$SURVIVAL_DATA/Terrain/Collision/Primalrock/env_primalrock_large03_col.obj",
+			"defaultColors": {
+				"Color01": "30315cff"
+			},
+			"physics": {
+				"mass": 5000.0,
+				"material": "Rock"
+			}
+		},
+		{
+			"uuid": "0b0dd6a8-5d1c-4e0f-9a51-6b1f0c7e2a02",
+			"name": "Pacific Deep Rock Thin",
+			"renderable": "$CONTENT_DATA/Terrain/Renderable/deep_thin.rend",
+			"col": "$SURVIVAL_DATA/Terrain/Collision/Primalrock/env_primalrock_small03_col.obj",
+			"defaultColors": {
+				"Color01": "30315cff"
+			},
+			"physics": {
+				"mass": 5000.0,
+				"material": "Rock"
+			}
+		},
+		{
+			"uuid": "0b0dd6a8-5d1c-4e0f-9a51-6b1f0c7e2a03",
+			"name": "Pacific Deep Rock Block",
+			"renderable": "$CONTENT_DATA/Terrain/Renderable/deep_block.rend",
+			"col": "$SURVIVAL_DATA/Terrain/Collision/Primalrock/env_primalrock_large01_col.obj",
+			"defaultColors": {
+				"Color01": "30315cff"
+			},
+			"physics": {
+				"mass": 5000.0,
+				"material": "Rock"
+			}
+		},
+		{
+			"uuid": "0b0dd6a8-5d1c-4e0f-9a51-6b1f0c7e2a04",
+			"name": "Pacific Deep Rock Island",
+			"renderable": "$CONTENT_DATA/Terrain/Renderable/deep_island.rend",
+			"col": "$SURVIVAL_DATA/Terrain/Collision/Primalrock/env_primalrock_large02_col.obj",
+			"defaultColors": {
+				"Color01": "30315cff"
+			},
+			"physics": {
+				"mass": 5000.0,
+				"material": "Rock"
+			}
+		},
+		{
+			"uuid": "0b0dd6a8-5d1c-4e0f-9a51-6b1f0c7e2a05",
+			"name": "Pacific Deep Rock Slab",
+			"renderable": "$CONTENT_DATA/Terrain/Renderable/deep_slab.rend",
+			"col": "$SURVIVAL_DATA/Terrain/Collision/Primalrock/env_primalrock_ceiling01_col.obj",
+			"defaultColors": {
+				"Color01": "30315cff"
+			},
+			"physics": {
+				"mass": 5000.0,
+				"material": "Rock"
+			}
+		},
+		{
+			"uuid": "0b0dd6a8-5d1c-4e0f-9a51-6b1f0c7e2a06",
+			"name": "Pacific Deep Rock Drop",
+			"renderable": "$CONTENT_DATA/Terrain/Renderable/deep_drop.rend",
+			"col": "$SURVIVAL_DATA/Terrain/Collision/Primalrock/env_primalrock_small04_col.obj",
+			"defaultColors": {
+				"Color01": "30315cff"
+			},
+			"physics": {
+				"mass": 5000.0,
+				"material": "Rock"
+			}
+		},
+		{
+			"uuid": "0b0dd6a8-5d1c-4e0f-9a51-6b1f0c7e2a07",
+			"name": "Pacific Deep Rock Chip",
+			"renderable": "$CONTENT_DATA/Terrain/Renderable/deep_chip.rend",
+			"col": "$SURVIVAL_DATA/Terrain/Collision/Primalrock/env_primalrock_small02_col.obj",
+			"defaultColors": {
+				"Color01": "30315cff"
+			},
+			"physics": {
+				"mass": 5000.0,
+				"material": "Rock"
+			}
+		},
+		{
+			"uuid": "0b0dd6a8-5d1c-4e0f-9a51-6b1f0c7e2a11",
+			"name": "Pacific Deep Crystal Spire",
+			"renderable": "$CONTENT_DATA/Terrain/Renderable/deep_spire.rend",
+			"col": "$SURVIVAL_DATA/Terrain/Collision/Iceformation/env_iceformation_spike01_col.fbx",
+			"defaultColors": {
+				"rock": "38e0c8ff"
+			},
+			"physics": {
+				"mass": 1000.0,
+				"material": "Ice"
+			}
+		},
+		{
+			"uuid": "0b0dd6a8-5d1c-4e0f-9a51-6b1f0c7e2a12",
+			"name": "Pacific Deep Crystal Cluster",
+			"renderable": "$CONTENT_DATA/Terrain/Renderable/deep_cluster.rend",
+			"col": "$SURVIVAL_DATA/Terrain/Collision/Iceformation/env_iceformation_spike02_col.fbx",
+			"defaultColors": {
+				"rock": "38e0c8ff"
+			},
+			"physics": {
+				"mass": 1000.0,
+				"material": "Ice"
+			}
+		}
+	]
+}

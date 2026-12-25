@@ -119,7 +119,8 @@ Per tier settings live in `ZONE_TIERS` (layouts.lua):
   `leaves`/`bark` colours and trees' colours are set from the chemical tiles'
   pinks (`GetAssetsForCell` / `GetHarvestablesForCell`).
 - **biome, liquid, hills**: Outer and Mid are forest + meadow (Mid with less
-  forest, `biomeShare`). Deep is all burnt forest with very steep hills: it
+  forest, `biomeShare`). Deep is all burnt forest on long high hills (worlds made
+  since the rebuild are glass: [deep-zone.md](deep-zone.md)): it
   uses the `mix` path (whole-cell biomes, no meadow) with burnt both ways, which
   falls back to an open-ground road tile for any road shape the biome has no
   tile for. Each tier

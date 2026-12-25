@@ -5,6 +5,7 @@ dofile( "$CONTENT_DATA/Scripts/ZoneTornadoes.lua" )
 dofile( "$CONTENT_DATA/Scripts/ZoneBunnies.lua" )
 dofile( "$CONTENT_DATA/Scripts/ZoneTourists.lua" )
 dofile( "$CONTENT_DATA/Scripts/ZoneHazards.lua" )
+dofile( "$CONTENT_DATA/Scripts/ZoneSurge.lua" )
 
 -- Visuals are glowing laser-hologram spheres (Effects/Renderable/*.rend, built on
 -- the plasma drill's sphere mesh). Scaled unevenly they make orbs, beams, discs
@@ -867,6 +868,8 @@ function ZoneWorld.server_onCreate( self )
 		self.storage:save( self.sv.saved )
 	end
 
+	ZoneSurge_SvInit( self ) -- (the Deep Zone's Surges and Heart, on glass worlds)
+
 	-- Junctions at the ends of the exit roads lead one junction deeper
 	self.sv.junctionGround = {}
 	self.sv.junctionTriggers = {}
@@ -940,6 +943,7 @@ function ZoneWorld.sv_startTrip( self, trip )
 		saved.anchors[#saved.anchors + 1] = { x = spot.x, y = spot.y, kind = kind,
 			pos = sm.vec3.new( ( spot.x + 0.5 ) * 64, ( spot.y + 0.5 ) * 64, 20 ) }
 	end
+	ZoneSurge_SvStartTrip( self )
 	saved.tripCells = {}
 	saved.spots = nil -- (where players were, for towing: this trip's only)
 	self.sv.lastCars = nil -- (the cars they drove, followed for towing: this trip's only)
@@ -966,6 +970,7 @@ function ZoneWorld.sv_startTrip( self, trip )
 		if x then self:sv_tripCell( tonumber( x ), tonumber( y ) ) end
 	end
 	self.network:sendToClients( "cl_n_newTrip" )
+	ZoneSurge_SvSync( self ) -- (after it: a new trip clears them)
 	self:sv_updateAnchors()
 	self:sv_sendJunctionMarkers()
 	sm.log.info( "[PacificScrap] Zone world", self.world.id, "starts trip", trip.id, "with", #saved.anchors, "anchors" )
@@ -1036,6 +1041,7 @@ function ZoneWorld.sv_tripCell( self, x, y )
 		end
 	end
 	self.storage:save( saved )
+	ZoneSurge_SvSpawnCell( self, x, y ) -- (pods by the crystals)
 	-- (nothing spawns in the forest ring outside the playable area)
 	if x < ZONE_CELL_MIN or x > ZONE_CELL_MAX or y < ZONE_CELL_MIN or y > ZONE_CELL_MAX then
 		return
@@ -1155,6 +1161,7 @@ function ZoneWorld.server_onFixedUpdate( self )
 	end
 	ZoneTornadoes_SvUpdate( self, ZONE_TORNADOES and g_currentZone == self.world )
 	ZoneHazards_SvUpdate( self )
+	ZoneSurge_SvUpdate( self )
 	if sm.game.getCurrentTick() % 10 == 0 then
 		self:sv_updateAnchors()
 	end
@@ -1661,7 +1668,7 @@ end
 function ZoneWorld.sv_spawnEnemies( self, x, y )
 	local trip = self:sv_trip()
 	local enemies = ZoneTierOf( trip.zone or trip.depth ).enemies
-	if self.sv.saved.retired or not enemies or ( self.data and self.data.landmark ) or math.random() > enemies.chance then
+	if self.sv.saved.retired or not enemies or ( self.data and self.data.landmark ) or math.random() > ZoneSurge_SvEnemyChance( self, x, y, enemies.chance ) then
 		return
 	end
 	local total = 0
@@ -1733,6 +1740,10 @@ function ZoneWorld.sv_spawnAnchor( self, x, y, anchor )
 		local px = ( x + 0.2 + math.random() * 0.6 ) * 64
 		local py = ( y + 0.2 + math.random() * 0.6 ) * 64
 		local ground, kind = GroundBelow( sm.vec3.new( px, py, 512 ), 1024, LANDING_MASK )
+		-- (the Heart's anchor has its own place, kept clear, with rocks high above it)
+		if anchor.at then
+			ground, kind = GroundBelow( sm.vec3.new( anchor.at.x, anchor.at.y, 512 ), 1024, sm.physics.filter.terrainSurface ), "terrainSurface"
+		end
 		if ground and kind == "terrainSurface" then
 			local pedestalHeight = sm.item.getShapeSize( PEDESTAL_UUID ).y * 0.25
 			local anchorHeight = sm.item.getShapeSize( ANCHOR_UUID ).y * 0.25
@@ -1840,6 +1851,7 @@ function ZoneWorld.sv_n_requestGateway( self, _, player )
 	self.network:sendToClient( player, "cl_n_setAnchorMarkers", markers )
 	ZoneTornadoes_SvSync( self, player )
 	ZoneHazards_SvSync( self, player )
+	ZoneSurge_SvSync( self, player )
 	self:sv_sendJunctionMarkers( player )
 	local trip = self:sv_trip()
 	self.network:sendToClient( player, "cl_n_setConditions", trip.conditions or {} )
@@ -2046,6 +2058,12 @@ function ZoneWorld.cl_n_setHazards( self, list )
 	ZoneHazards_ClSet( self, list )
 end
 
+-- The Deep Zone's Surges (ZoneSurge.lua)
+function ZoneWorld.cl_n_setSurges( self, data )
+	if self.cl.retired then return end
+	ZoneSurge_ClSet( self, data )
+end
+
 -- /swirl and /shaker (Game.lua)
 function ZoneWorld.sv_e_spawnHazard( self, params )
 	ZoneHazards_SvSpawnNear( self, params.player, params.kind )
@@ -2122,6 +2140,7 @@ end
 function ZoneWorld.client_onDestroy( self )
 	ZoneTornadoes_ClDestroy( self )
 	ZoneHazards_ClDestroy( self )
+	ZoneSurge_ClDestroy( self )
 	DestroyEffects( self.gatewayEffects )
 	DestroyEffects( self.stormEffects )
 	self:cl_setStormScreen( false )
@@ -2431,6 +2450,7 @@ function ZoneWorld.cl_n_retire( self )
 	ZoneTornadoes_ClDestroy( self )
 	ZoneTornadoes_ClInit( self )
 	ZoneHazards_ClDestroy( self )
+	ZoneSurge_ClDestroy( self )
 	if self.cl.humEffect and sm.exists( self.cl.humEffect ) then
 		self.cl.humEffect:stopImmediate()
 		self.cl.humEffect:destroy()
@@ -2464,6 +2484,7 @@ function ZoneWorld.client_onFixedUpdate( self )
 	self:cl_updateCountdownHud()
 	ZoneTornadoes_ClUpdate( self, self:cl_localPlayerHere() )
 	ZoneHazards_ClUpdate( self, self:cl_localPlayerHere() )
+	ZoneSurge_ClUpdate( self, self:cl_localPlayerHere() )
 	self:cl_updateStormMusic()
 	self:cl_updateGatewayHum()
 end
@@ -2475,3 +2496,5 @@ end
 -- all of ZoneWorld's functions, so the copy has them all.)
 ZoneWorldMid = class( ZoneWorld )
 ZoneWorldMid.groundMaterialSet = "$CONTENT_DATA/Terrain/Materials/zone_mid.json" -- pink grass ground (Terrain/make_ground.py)
+ZoneWorldDeep = class( ZoneWorld )
+ZoneWorldDeep.groundMaterialSet = "$CONTENT_DATA/Terrain/Materials/zone_deep.json" -- black glass (the same script)

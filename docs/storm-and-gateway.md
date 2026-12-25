@@ -62,6 +62,12 @@ The game sends the storm to the zone (`sv_e_setStorm`); every client draws it:
 Outside the wall you take `ZONE_TIERS[*].stormDamage` a second (Outer 1, Mid 3,
 Deep 5; `COLLAPSED_DAMAGE` in a collapsed zone).
 
+### Top speed by tier
+
+`ZONE_TIERS[*].stormMaxSpeed` (m/s) caps the closing wall after all speed-ups
+(`Game.sv_stormSpeed`), so a far gateway gives more time. Set in the Deep Zone
+only (11); `false` in Outer and Mid = no limit.
+
 ### Missiles by tier
 
 `ZONE_TIERS[*].missiles = { miss, volley, interval }`. The missile (Survival's

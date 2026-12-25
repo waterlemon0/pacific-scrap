@@ -56,14 +56,34 @@ function ZonePoolAdopt( node, record )
 	node.wetland = record.wetland
 end
 
+-- The pool's worlds that can be handed out: ones kept for things left in them
+-- (lost_things.lua) don't count, so the pool never runs out. Each kept world
+-- can make the pool one bigger; it's an ordinary one again once it's cleared.
+local function FreeWorlds( saved, pool )
+	local count = 0
+	for _, record in ipairs( pool ) do
+		if not LostWorldKept( saved, record.world ) then count = count + 1 end
+	end
+	return count
+end
+
 -- Every junction rolled since (node.poolPicked cleared by RollJunction) picks
 -- its world: a new one while its pool has room (counting the junctions
 -- already planning a new one), else the pooled world used longest ago that no
 -- other junction on the map has
 function Game.sv_zonePoolAssign( self )
+	local saved = self.sv.saved
+	local map = saved.map
+	-- Junctions that keep their world, for what players left there (lost_things.lua)
+	for _, node in pairs( map and map.nodes or {} ) do
+		local record = LostPinRecord( saved, node )
+		if record then
+			node.poolPicked, node.poolId = true, record.id or false
+			ZonePoolAdopt( node, record )
+		end
+	end
 	if not ZONE_POOL then return end
-	local map = self.sv.saved.map
-	local pools = self.sv.saved.zonePool or {}
+	local pools = saved.zonePool or {}
 	local nodes, taken, planned = {}, {}, {}
 	for _, node in pairs( map and map.nodes or {} ) do
 		if PoolIsFor( node ) then
@@ -71,7 +91,7 @@ function Game.sv_zonePoolAssign( self )
 			if node.poolPicked then
 				if node.poolId then
 					taken[node.poolId] = true
-				else
+				elseif not node.pin then
 					planned[key] = ( planned[key] or 0 ) + 1
 				end
 			else
@@ -86,14 +106,14 @@ function Game.sv_zonePoolAssign( self )
 		local pool = pools[key] or {}
 		node.poolPicked = true
 		node.poolId = false
-		if #pool + ( planned[key] or 0 ) < ZonePoolSize( zoneDepth ) then
+		if FreeWorlds( saved, pool ) + ( planned[key] or 0 ) < ZonePoolSize( zoneDepth ) then
 			planned[key] = ( planned[key] or 0 ) + 1
 		else
 			-- (a biome picked by hand in the map editor: only worlds of that biome)
 			local best
 			for _, pass in ipairs( { "free", "any" } ) do
 				for _, record in ipairs( pool ) do
-					local fits = not node.handBiome or record.biome == node.biome
+					local fits = ( not node.handBiome or record.biome == node.biome ) and not LostWorldKept( saved, record.world )
 					if fits and ( pass == "any" or not taken[record.id] ) and ( not best or ( record.used or 0 ) < ( best.used or 0 ) ) then
 						best = record
 					end
@@ -114,16 +134,22 @@ end
 -- but its pool filled up since, the one used longest ago, and the junction
 -- takes it on.
 function ZonePoolTake( saved, node, avoid )
+	-- (one kept for things left in it: always that one)
+	local kept = LostPinRecord( saved, node )
+	if kept and not SameWorld( kept.world, avoid ) then
+		ZonePoolAdopt( node, kept )
+		return kept
+	end
 	if not PoolIsFor( node ) then return nil end
 	local zoneDepth = NodeZoneDepth( node )
 	local pool = saved.zonePool and saved.zonePool[ZonePoolKey( node.depth, zoneDepth )] or {}
 	local record = node.poolId and FindRecord( pool, node.poolId )
-	if record and SameWorld( record.world, avoid ) then
+	if record and ( SameWorld( record.world, avoid ) or LostWorldKept( saved, record.world ) ) then
 		record = nil
 	end
-	if not record and #pool >= ZonePoolSize( zoneDepth ) then
+	if not record and FreeWorlds( saved, pool ) >= ZonePoolSize( zoneDepth ) then
 		for _, other in ipairs( pool ) do
-			if not SameWorld( other.world, avoid ) and ( not record or ( other.used or 0 ) < ( record.used or 0 ) ) then
+			if not SameWorld( other.world, avoid ) and not LostWorldKept( saved, other.world ) and ( not record or ( other.used or 0 ) < ( record.used or 0 ) ) then
 				record = other
 			end
 		end

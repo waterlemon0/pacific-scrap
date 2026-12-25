@@ -133,7 +133,7 @@ function ArcDevice.server_onFixedUpdate( self )
 	if sm.game.getCurrentTick() % 40 == 5 then
 		g_arcDevices = g_arcDevices or {}
 		g_arcDevices[self.interactable.id] = {
-			tick = sm.game.getCurrentTick(), world = self.shape.body:getWorld(), position = self.shape.worldPosition,
+			tick = sm.game.getCurrentTick(), shape = self.shape, world = self.shape.body:getWorld(), position = self.shape.worldPosition,
 			onVehicle = self:sv_onVehicle(), connected = self.interactable:getSingleParent() ~= nil,
 		}
 	end

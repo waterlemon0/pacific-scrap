@@ -75,6 +75,7 @@ other files add to the same `Game` class or are loaded by the world scripts.
 | `Game.lua` | **The game script** (class `Game`, extends Survival's `SurvivalGame`). Run state machine, departures, returns, storm timer and damage, gateway placement, towing, chat commands. Creates the worlds. |
 | `JunctionMap.lua` | Junction map data (server) and the map/Route Planner window (client). Adds `Game` methods. |
 | `zone_pool.lua` | The zone pool: which zone world a junction gets, kept and used again so the save stops growing ([zones.md](zones.md#the-zone-pool)). |
+| `lost_things.lua` | Cars, beacons and loot bags left in a zone: their junction keeps its world until they're fetched ([zones.md](zones.md#things-left-in-a-zone-kept-worlds)). |
 | `Story.lua` | Main quest chain and the Expedition Checklist. Adds `Game` methods. |
 | `HideoutFarmer.lua` | The farmer you talk to at the hideout (character in `Characters/Database/CharacterSets/example.characterset`) |
 | `Dialogs.lua` | Phone calls through Survival's dialog manager (lines in `Gui/Language/English/Dialog/PacificDialogs.json`). Adds `Game` methods. |

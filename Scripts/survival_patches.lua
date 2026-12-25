@@ -855,6 +855,24 @@ local function PatchedPanelInteract( self, character, state )
 	end
 end
 
+-- Every loot bag says hello here when it's made or loads: the junction it's in
+-- keeps it (lost_things.lua). (Survival only lists a bag once it has unloaded.)
+local function PatchedUnmarkBag( self, shape )
+	if shape and sm.exists( shape ) and LostThingSeen then
+		LostThingSeen( "bag", shape )
+	end
+	return g_pacificOriginalUnmarkBag( self, shape )
+end
+
+-- A loot bag emptied (it goes away then)
+local function PatchedDestroyBag( self, shape )
+	if shape then
+		g_lostGone = g_lostGone or {}
+		g_lostGone["bag" .. shape.id] = true
+	end
+	return g_pacificOriginalDestroyBag( self, shape )
+end
+
 -- Survival's hideout trader adds the "Hideout" logbook entry (with a
 -- waypoint) when you come near; Pacific Scrap doesn't use the logbook for it
 local function PatchedAddLog( uuid, skipNotification )
@@ -979,6 +997,20 @@ function ApplySurvivalPatches()
 		end
 		RespawnManager.sv_getSpawner = PatchedGetSpawner
 		g_pacificPatchedGetSpawner = PatchedGetSpawner
+	end
+	if RespawnManager and RespawnManager.sv_unmarkBag ~= PatchedUnmarkBag then
+		if RespawnManager.sv_unmarkBag ~= g_pacificPatchedUnmarkBag then
+			g_pacificOriginalUnmarkBag = RespawnManager.sv_unmarkBag
+		end
+		RespawnManager.sv_unmarkBag = PatchedUnmarkBag
+		g_pacificPatchedUnmarkBag = PatchedUnmarkBag
+	end
+	if RespawnManager and RespawnManager.sv_destroyBag and RespawnManager.sv_destroyBag ~= PatchedDestroyBag then
+		if RespawnManager.sv_destroyBag ~= g_pacificPatchedDestroyBag then
+			g_pacificOriginalDestroyBag = RespawnManager.sv_destroyBag
+		end
+		RespawnManager.sv_destroyBag = PatchedDestroyBag
+		g_pacificPatchedDestroyBag = PatchedDestroyBag
 	end
 	if GasEngine and GasEngine.controlEngine ~= PatchedControlEngine then
 		if GasEngine.controlEngine ~= g_pacificPatchedControlEngine then

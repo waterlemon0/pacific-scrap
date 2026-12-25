@@ -928,7 +928,8 @@ function ZoneWorld.sv_startTrip( self, trip )
 		collapsed = trip.collapsed, locked = trip.locked }
 	-- This trip's anchors, on some of the world's anchor spots
 	local spots = {}
-	for _, spot in ipairs( saved.anchorSpots or {} ) do spots[#spots + 1] = spot end
+	-- (a world made without the pool, kept for things left in it: its first trip's anchors' spots)
+	for _, spot in ipairs( saved.anchorSpots or ( self.data and self.data.anchors ) or {} ) do spots[#spots + 1] = spot end
 	saved.anchors = {}
 	for _, kind in ipairs( trip.anchors or {} ) do
 		if #spots == 0 then break end
@@ -1335,6 +1336,7 @@ function ZoneWorld.sv_trackSpots( self )
 			if ok and seat and sm.exists( seat ) and seat.shape.body:isDynamic() then
 				self.sv.lastCars = self.sv.lastCars or {}
 				self.sv.lastCars[key] = seat.shape.body
+				LostThingSeen( "car", seat.shape, player ) -- (kept for them if it's left here: lost_things.lua)
 			end
 			spots[key] = spot
 		end
@@ -1358,6 +1360,7 @@ function ZoneWorld.sv_trackSpots( self )
 	-- known to the server). Keyed "arc<id>", so they're nobody's own spots.
 	for id, device in pairs( g_arcDevices or {} ) do
 		if device.onVehicle and device.position and device.world == self.world and sm.game.getCurrentTick() - device.tick < 80 then
+			if device.shape and sm.exists( device.shape ) then LostThingSeen( "car", device.shape, nil, true ) end
 			local key = "arc" .. id
 			local spot = spots[key] or {}
 			if not spot.vehicle or ( spot.vehicle - device.position ):length() > 5 then

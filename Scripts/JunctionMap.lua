@@ -267,6 +267,8 @@ function JunctionExitsOpen( node )
 	if node == nil then return false end
 	if node.id == 1 then return true end
 	if not LeadsOnWithinTiers( node ) then return false end
+	-- (on the way to things you left behind: open, as when you drove through)
+	if node.pinWay then return true end
 	return node.cleared == true or ( ( node.noExit == true or node.collapsed == true ) and not node.deadEnd )
 end
 
@@ -818,6 +820,8 @@ local function Reachable( map, id )
 	return false
 end
 
+function JunctionReachable( map, id ) return Reachable( map, id ) end -- (for lost_things.lua)
+
 -- The junctions behind this one: every road back to the garage
 local function Ancestors( map, id )
 	local found, queue, head = { [id] = true }, { id }, 1
@@ -955,7 +959,7 @@ function Game.sv_jmPrune( self )
 	local landmarks = RevealedLandmarkRoutes( map )
 	local keep = {}
 	for id, node in pairs( map.nodes ) do
-		keep[id] = id == 1 or route[id] or landmarks[id] or Contains( ParentsOf( node ), map.current ) or Reachable( map, id )
+		keep[id] = id == 1 or route[id] or landmarks[id] or node.pin or node.pinWay or Contains( ParentsOf( node ), map.current ) or Reachable( map, id )
 	end
 	for id, node in pairs( map.nodes ) do
 		if not keep[id] then
@@ -983,6 +987,7 @@ end
 -- escaped: came home through a gateway, which unlocks that junction's exits
 function Game.sv_jmReturnHome( self, escaped )
 	local map = self:sv_jmMap()
+	self:sv_lostUpdate( true ) -- (junctions with things left in them keep their world)
 	local from = map.nodes[map.current]
 	if escaped and from and from.id ~= 1 and not from.cleared then
 		from.cleared = true
@@ -1044,7 +1049,7 @@ function Game.sv_jmRollCollapses( self )
 	end
 	local candidates, outer = {}, {}
 	for id, node in pairs( map.nodes ) do
-		if id ~= 1 and id ~= map.current and node.depth >= 2 and not node.landmark and not node.deadEnd and not node.handCollapsed then
+		if id ~= 1 and id ~= map.current and node.depth >= 2 and not node.landmark and not node.deadEnd and not node.handCollapsed and not node.pin then
 			if isOuter( node ) then
 				if node.depth > deepestOuter - COLLAPSED_FURTHEST then outer[#outer + 1] = node end
 			elseif node.depth > deepest - COLLAPSED_FURTHEST then
@@ -1182,6 +1187,7 @@ end
 function Game.sv_jmSend( self, player, mode )
 	local map = self:sv_jmMap()
 	local nodes = {}
+	local left, where = self:sv_lostOnMap() -- (cars, bags and beacons left out there)
 	for _, node in pairs( map.nodes ) do
 		local known = node.scanned
 		nodes[#nodes + 1] = {
@@ -1198,6 +1204,7 @@ function Game.sv_jmSend( self, player, mode )
 			storm = known and node.storm or nil, anomalies = known and node.anomalies or nil,
 			atmosphere = known and node.atmosphere or nil, buildings = known and node.buildings or nil,
 			anchors = known and node.anchors or nil,
+			left = left[node.id],
 			water = known and node.water or nil, oil = known and node.oil or nil, chemicals = known and node.chemicals or nil,
 		}
 	end
@@ -1218,6 +1225,7 @@ function Game.sv_jmSend( self, player, mode )
 		nodes = nodes, current = map.current, destination = map.destination, trail = trail, route = route,
 		nextHop = next and next.id, charges = map.charges, maxCharges = ScannerCharges(),
 		atGarage = map.current == 1 and state == "idle", mode = mode or "view",
+		worldNodes = where, garageWorld = self.sv.saved.overworld.id,
 	} )
 end
 
@@ -1386,7 +1394,7 @@ local function BuildMapGui()
 	-- Route Analysis bars sit in the map panel's header instead (lots of room
 	-- there, see cl_jmMeters)
 	gui.Preview.height = 96
-	gui.Description.height = 280
+	gui.Description.height = 262 -- (two buttons fit below it)
 	local trading = FindWidget( gui.Side, "Trading" )
 	for i, widget in ipairs( gui.Side.Childs ) do
 		if widget == trading then
@@ -1456,6 +1464,17 @@ function Game.cl_n_junctionMap( self, data )
 end
 
 function Game.cl_jmNothing( self ) end
+
+-- Where a beacon in another world is
+function Game.cl_jmBeaconPlace( self, beacon )
+	local data, world = self.cl.jm or {}, beacon.world and beacon.world.id
+	if world and world == data.garageWorld then return "at the garage" end
+	local id = world and data.worldNodes and data.worldNodes[tostring( world )]
+	for _, n in ipairs( data.nodes or {} ) do
+		if n.id == id then return "at JCT " .. ( n.code or n.depth ) end
+	end
+	return "in a zone that's gone"
+end
 
 function Game.cl_jmOnClose( self )
 	g_pacificMapClosedByUser = true -- (a logbook held for the map is put away, survival_patches.lua)
@@ -1711,7 +1730,7 @@ function Game.cl_jmBuildList( self, tab, viewW, viewH )
 				ImageResource = "BeaconCompassIconMap", ImageGroup = "BeaconCompassIconMap", ImageName = tostring( icon.iconIndex or 0 ),
 				Colour = colour and ColourString( colour ) or "1 1 1 1", x = 18, y = y - 1, width = 18, height = 18,
 			} )
-			local where = entry.distance and ( math.floor( entry.distance + 0.5 ) .. " m away" ) or "somewhere else (another junction or the garage)"
+			local where = entry.distance and ( math.floor( entry.distance + 0.5 ) .. " m away" ) or self:cl_jmBeaconPlace( entry.beacon )
 			local visible = g_beaconManager:cl_getBeaconSettings( entry.id ).visible ~= false
 			trackButton( visible, { beacon = entry.id } )
 			line( "Beacon " .. i .. "  #909292" .. where, 44, visible and "#FFFFFF" or "#707272" )
@@ -2028,6 +2047,14 @@ function Game.cl_jmBuild( self )
 				table.insert( canvas.Childs, sub )
 			end
 		end
+		-- Something of yours is still there
+		local leftText = LostText( n.left, sm.localPlayer.getPlayer().id )
+		if leftText then
+			local label = DeepCopy( LabelTemplate )
+			label.Name, label.Caption, label.TextAlign = "MapLeft" .. n.id, "#FFD44A" .. leftText:upper(), "Center"
+			label.x, label.y, label.width = math.floor( x + node * 0.5 - 120 ), math.floor( y - border - 20 ), 240
+			table.insert( canvas.Childs, label )
+		end
 		table.insert( canvas.Childs, MapRect( "MapFrame" .. n.id, x - border, y - border, node + border * 2, node + border * 2, MapColours[s], faded and 0.55 or 1 ) )
 		table.insert( canvas.Childs, MapRect( "MapTile" .. n.id, x, y, node, node, "0.07 0.08 0.09 1", 0.92 ) )
 		local icon = math.floor( node * 0.62 )
@@ -2080,6 +2107,12 @@ function Game.cl_jmBuild( self )
 		if n.collapsed then
 			lines[#lines + 1] = "#FF3030/// DANGER /// DANGER /// DANGER ///"
 			lines[#lines + 1] = "#F42B2BZONE COLLAPSED: the storm is everywhere from the moment you arrive"
+			lines[#lines + 1] = ""
+		end
+		local leftText = LostText( n.left, sm.localPlayer.getPlayer().id )
+		if leftText then
+			lines[#lines + 1] = "#FFD44ALeft here: " .. leftText:sub( 1, 1 ):lower() .. leftText:sub( 2 )
+			lines[#lines + 1] = "#909292Stays the same place until you fetch it"
 			lines[#lines + 1] = ""
 		end
 		if not n.scanned then

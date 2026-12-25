@@ -338,6 +338,40 @@ Anything else players left (an abandoned car) is still there next time.
   (`g_currentZone`).
 - To test reuse quickly, set every pool size to 1 for a while.
 
+## Things left in a zone (kept worlds)
+
+`Scripts/lost_things.lua`. Every time you come home the junctions are rolled
+again and may get another world, so a car, beacon or loot bag left behind used
+to be stuck in a world no junction led to. Now the junction **keeps that very
+world** ("pinned") until the things are fetched, brought home or destroyed.
+
+- **What counts** (`saved.lost.things`): beacons (from survival's
+  `BeaconManager`), loot bags (they report in through `sv_unmarkBag`,
+  survival_patches.lua) and players' cars. A car is a creation of 6 parts or
+  more that came along on a trip, has an ARC Device on it, or was found out
+  there and driven 15 m. Anything else never pins a zone. Things that fell out
+  of the world don't either.
+- **The pin** (`saved.lost.pins`, by world id) goes to the junction you left it
+  at: `node.pin`. `sv_zonePoolAssign` gives it that world again,
+  `ZonePoolTake` never gives it to another junction, `sv_jmRollCollapses`
+  skips it and `sv_jmPrune` keeps it. Junctions you came through get
+  `node.pinWay`: their exits stay open, so you can get back.
+- **Still new every trip**: anchors, robots, conditions, the storm.
+- **No limit**: kept worlds don't count towards the pool's size
+  (`FreeWorlds`), so the pool can't run out. Each can make its pool one world
+  (about 2 MB) bigger. With 5 or more, players are told to fetch some. Nothing
+  is ever deleted.
+- **Older saves**: worlds in the pool with beacons or bags in them get a
+  junction of the same kind (`sv_lostPins`, in the garage). A car alone can't
+  be found: older saves didn't write down where cars were. Zones from before
+  the pool can't be brought back either; nobody knows their roads any more.
+- **Shown** on the junction map ("YOUR CAR AND BEACON"), in the BEACONS tab
+  ("at JCT A2"), as a message half a minute after you leave (the tow may still
+  bring things home), and a yellow car marker once you're back in that zone.
+- Survival's bag list keeps saying a towed bag is in the zone, so its marker
+  led there; `sv_lostThings` corrects it.
+- Works with the pool off too: the world's roads and biome are kept with the pin.
+
 ## Retiring a zone
 
 Scrap Mechanic can't unload or safely delete a world. So `Game.sv_retireZone`

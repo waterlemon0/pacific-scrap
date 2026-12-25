@@ -125,7 +125,8 @@ function CreateZone( saved, depth, node, leaving )
 	-- The zone pool: a world made before, used again (the junction has taken
 	-- on its biome, buildings and liquids). Never the zone being left.
 	local pooling = ZONE_POOL and node ~= nil and not landmark
-	local record = pooling and ZonePoolTake( saved, node, leaving ) or nil
+	-- (a junction with things left in it keeps its world, pool or not: lost_things.lua)
+	local record = node ~= nil and not landmark and ( pooling or node.pin ) and ZonePoolTake( saved, node, leaving ) or nil
 	-- (depth: the junction's number, for difficulty; zoneDepth: its zone, see
 	-- NodeZoneDepth in JunctionMap.lua)
 	local zoneDepth = node and NodeZoneDepth( node ) or depth
@@ -201,6 +202,7 @@ function CreateZone( saved, depth, node, leaving )
 		}, math.random( 1073741823 ) )
 		saved.zoneSpawnCells = spawnCells
 		saved.zoneLiquidCells = liquids -- (gateways stay off these)
+		saved.zoneRecord = nil
 		if landmark then
 			saved.landmarks = saved.landmarks or {}
 			saved.landmarks[landmark.name] = { world = saved.zone, spawnCells = spawnCells, liquids = liquids, layout = LANDMARK_LAYOUT }
@@ -209,11 +211,16 @@ function CreateZone( saved, depth, node, leaving )
 			record = { world = saved.zone, biome = biome, buildings = node.buildings, water = features.water, oil = features.oil,
 				chemicals = features.chemicals, wetland = wet ~= nil, spawnCells = spawnCells, liquids = liquids }
 			ZonePoolAdd( saved, node, record )
+		elseif node and not landmark then
+			-- (not pooled: kept in case something's left in it, lost_things.lua)
+			saved.zoneRecord = { world = saved.zone, biome = biome, buildings = node.buildings, water = features.water, oil = features.oil,
+				chemicals = features.chemicals, wetland = wet ~= nil, spawnCells = spawnCells, liquids = liquids, poolKey = ZonePoolKey( depth, zoneDepth ) }
 		end
 	end
+	saved.zoneNode = node and node.id
 	-- A pooled world gets what's new this trip (ZoneWorld.sv_startTrip): it
 	-- reads g_zoneTrip, so it works whenever its script starts
-	if pooling then
+	if record then
 		saved.zoneTripId = ( saved.zoneTripId or 0 ) + 1
 		record.used = saved.zoneTripId
 		saved.zoneTrip = { id = saved.zoneTripId, world = saved.zone, depth = depth, zone = zoneDepth, conditions = conditions,
@@ -367,6 +374,7 @@ function Game.server_onFixedUpdate( self, timeStep )
 	end
 	self:sv_storyUpdate()
 	self:sv_updateStorm()
+	self:sv_lostUpdate()
 
 	local run = self.sv.run
 	-- Choosing on the junction map: keep the car parked
@@ -569,6 +577,7 @@ function Game.sv_resetZone( self, depth, keepOld, node )
 		self:sv_retireZone( old )
 	end
 	g_zoneAnchorsLeft = nil -- set again by the new zone
+	self:sv_lostUpdate( true ) -- (what's being left in the old one)
 	CreateZone( self.sv.saved, depth or 1, node, keepOld and old or nil )
 	g_currentZone = self.sv.saved.zone
 	self:sv_saveGame()
@@ -1288,6 +1297,7 @@ function Game.sv_finishDeparture( self )
 	self:sv_sendCarried( run.carried )
 	run.carried = nil
 	portal:transferAToB()
+	LostCarsCarried( contents ) -- (theirs, if left out there: lost_things.lua)
 	run.hold = nil
 	self:sv_advanceTime()
 	-- Setting off from the garage: anyone near the launch pad but not on it
@@ -2136,6 +2146,7 @@ end
 -- The junction map (its own file, adds Game methods)
 dofile( "$CONTENT_DATA/Scripts/JunctionMap.lua" )
 dofile( "$CONTENT_DATA/Scripts/zone_pool.lua" )
+dofile( "$CONTENT_DATA/Scripts/lost_things.lua" )
 dofile( "$CONTENT_DATA/Scripts/Story.lua" )
 dofile( "$CONTENT_DATA/Scripts/Dialogs.lua" )
 

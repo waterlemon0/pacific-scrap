@@ -1968,6 +1968,7 @@ function Game.loadCraftingRecipes( self )
 	recipeSets.mininghubDispenser = "$SURVIVAL_DATA/CraftingRecipes/mininghubDispenser.json"
 	recipeSets.sawtable = "$SURVIVAL_DATA/CraftingRecipes/sawtable.json"
 	LoadCraftingRecipes( recipeSets )
+	LoadModdedRecipes() -- (the part mods': modded_recipes.lua)
 end
 
 function Game.bindChatCommands( self )

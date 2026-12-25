@@ -17,10 +17,12 @@
 dofile( "$SURVIVAL_DATA/Scripts/game/survival_collections.lua" )
 dofile( "$SURVIVAL_DATA/Scripts/game/interactables/Refinery.lua" )
 dofile( "$SURVIVAL_DATA/Scripts/game/tools/CarryTool.lua" )
+dofile( "$SURVIVAL_DATA/Scripts/game/interactables/Crafter.lua" )
 dofile( "$GAME_DATA/Scripts/game/managers/WeatherManager.lua" )
 dofile( "$CONTENT_DATA/Scripts/layouts.lua" )
 dofile( "$CONTENT_DATA/Scripts/hideout_shop.lua" ) -- (the hideout shop, put on HideoutTrader below)
 dofile( "$CONTENT_DATA/Scripts/upgrade_tree.lua" ) -- (LOCKED_DEFAULT_RECIPES)
+dofile( "$CONTENT_DATA/Scripts/modded_recipes.lua" ) -- (part mods' recipes, put on Crafter below)
 
 local ANCHOR_UUID = sm.uuid.new( "c243bb55-92f9-4f77-bb2a-b7c87b5a2be9" )
 local ARC_DEVICE_UUID = sm.uuid.new( "a6258a75-ea2b-47f7-acec-a3ace313bbd9" )
@@ -993,6 +995,7 @@ function ApplySurvivalPatches()
 			return originalSv( itemId )
 		end
 	end
+	ApplyModdedRecipePatches() -- (after the ones above: it builds on them)
 	if RespawnManager and RespawnManager.sv_getSpawner ~= PatchedGetSpawner then
 		if RespawnManager.sv_getSpawner ~= g_pacificPatchedGetSpawner then
 			g_pacificOriginalGetSpawner = RespawnManager.sv_getSpawner

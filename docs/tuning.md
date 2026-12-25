@@ -41,6 +41,7 @@ Values below are the current ones.
 | `COLLAPSED_PER_RETURN`, `COLLAPSED_FURTHEST`, `COLLAPSED_OUTER_CHANCE`, `COLLAPSED_DAMAGE`, `COLLAPSED_POD_CHANCE`, `COLLAPSED_MISSILE_GRACE` | collapsed junctions |
 | `ZONE_EDGE`, `GARAGE_EDGE` | rim and mountains at the map edge |
 | `HIDEOUT_TRADES` | the hideout shop |
+| `MODDED_RECIPES` | recipes from part mods, on or off ([modded-recipes.md](modded-recipes.md)) |
 | `ZONE_POOL` | the zone pool on or off ([zones.md](zones.md#the-zone-pool)); `false` = a new world every trip |
 | `ZONE_POOL_SIZES` | worlds kept per zone depth (1, 2, 3, ...; deeper ones use the last) |
 | `ZONE_POOL_ANCHOR_SPOTS` | anchor spots a pooled world keeps (each trip uses some) |

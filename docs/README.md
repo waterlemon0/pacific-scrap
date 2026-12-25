@@ -17,6 +17,7 @@ code. They describe **how it works and where**, not every line.
 | [ui.md](ui.md) | The Fabricator and map menus: full-width layout, the drag-and-zoom canvas, the Logbook key opening the map |
 | [garage.md](garage.md) | Garage world: power, launch pad, dumpster, fuel pump, Fabricator, towing |
 | [gotchas.md](gotchas.md) | Engine limits we ran into and the workarounds (read before changing world/portal code) |
+| [modded-recipes.md](modded-recipes.md) | Craftbot recipes from part mods: which files, what's left out, how it works |
 | [tuning.md](tuning.md) | Where every number you might want to change lives |
 
 ## Editors (open in a browser)
@@ -86,6 +87,7 @@ other files add to the same `Game` class or are loaded by the world scripts.
 | `tilepack.lua` | Packs tile lists small enough for world creation data (64KB limit). |
 | `map_sites.lua` | Generated: every place on the map a junction can be. Made by `Gui/make_map.py`. |
 | `survival_patches.lua` | Runtime tweaks to Survival scripts (carry-to-insert anchors, logbook key opens the map, render settings, weather, no raids). |
+| `modded_recipes.lua` | Recipes from the save's part mods, at the Craftbot and the hideout ([modded-recipes.md](modded-recipes.md)). |
 | `ArcDevice.lua` | The ARC Device part. |
 | `Fabricator.lua` + `upgrade_tree.lua` | Upgrade tree bot: spend anchors to unlock Craftbot recipes. `upgrade_tree.lua` loads the tree from `Fabricator/upgrade_tree.json`. |
 | `RoutePlanner.lua` | Garage console that opens the map in planner mode. |

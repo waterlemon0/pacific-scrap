@@ -7,6 +7,7 @@
 --
 -- These functions are put on Survival's HideoutTrader class by
 -- ApplySurvivalPatches (survival_patches.lua), so they run as that script.
+-- Part mods can add trades (HideoutTrades, modded_recipes.lua).
 -- Delivered crates are also reported to the game for the Roadside Picnic
 -- quest (Story.lua).
 
@@ -178,9 +179,10 @@ end
 
 function HideoutShop.cl_shopTrade( self )
 	local index = self.cl.shop and self.cl.shop.selected
-	if index and HIDEOUT_TRADES[index] and self:cl_shopCanAfford( HIDEOUT_TRADES[index] ) then
+	local trade = HideoutTrades()[index or 0]
+	if trade and self:cl_shopCanAfford( trade ) then
 		sm.effect.playEffect( "audio:event:/ui/trading/trade" )
-		self.network:sendToServer( "sv_n_shopTrade", { index = index } )
+		self.network:sendToServer( "sv_n_shopTrade", { index = index, item = trade.item, quantity = trade.quantity, cost = trade.cost } )
 	end
 end
 
@@ -200,7 +202,7 @@ function HideoutShop.cl_shopRender( self )
 
 	-- The trades
 	gui.Grid.Childs = {}
-	for index, trade in ipairs( HIDEOUT_TRADES ) do
+	for index, trade in ipairs( HideoutTrades() ) do
 		local resource, group, name = sm.gui.getItemIconFromUuid( sm.uuid.new( trade.item ) )
 		gui.SlotImage.ImageResource = resource
 		gui.SlotImage.ImageGroup = group
@@ -220,7 +222,7 @@ function HideoutShop.cl_shopRender( self )
 	end
 
 	-- The selected trade
-	local trade = HIDEOUT_TRADES[self.cl.shop.selected] or HIDEOUT_TRADES[1]
+	local trade = HideoutTrades()[self.cl.shop.selected] or HIDEOUT_TRADES[1]
 	local uuid = sm.uuid.new( trade.item )
 	gui.Preview.ItemPreview = trade.item
 	gui.Title.Caption = trade.quantity .. "x " .. sm.shape.getShapeTitle( uuid )
@@ -261,7 +263,19 @@ end
 -- Server ------------------------------------------------------------------------
 
 function HideoutShop.sv_n_shopTrade( self, params, player )
-	local trade = HIDEOUT_TRADES[params and params.index or 0]
+	local trade = HideoutTrades()[params and params.index or 0]
+	-- (a player whose part mods differ from the host's could mean another trade)
+	local same = trade and trade.item == params.item and trade.quantity == params.quantity
+	for uuid, amount in pairs( trade and trade.cost or {} ) do
+		same = same and params.cost ~= nil and params.cost[uuid] == amount
+	end
+	for uuid in pairs( same and params.cost or {} ) do
+		same = same and trade.cost[uuid] ~= nil
+	end
+	if trade and params.item and not same then
+		self.network:sendToClient( player, "cl_n_shopMessage", "Your part mods are different from the host's" )
+		return
+	end
 	local container = self.interactable:getContainer( 0 )
 	local inventory = player:getInventory()
 	if not trade or not container or not inventory then return end
@@ -273,6 +287,9 @@ function HideoutShop.sv_n_shopTrade( self, params, player )
 		sm.container.spend( container, sm.uuid.new( uuid ), amount, true )
 	end
 	sm.container.collect( inventory, sm.uuid.new( trade.item ), trade.quantity, true )
+	for _, extra in ipairs( trade.extras or {} ) do
+		sm.container.collect( inventory, sm.uuid.new( extra.itemId ), extra.quantity, true )
+	end
 	if sm.container.endTransaction() then
 		if self.sv_saveInventory then self:sv_saveInventory( container ) end
 		self.network:sendToClient( player, "cl_n_shopTraded" )

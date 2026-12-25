@@ -14,6 +14,11 @@ DEV_MODE = false
 -- (/where always works: handy for bug reports.)
 CHEAT_COMMANDS = true
 
+-- Recipes from the save's part mods (their CraftingRecipes folder) at the
+-- Craftbot and the hideout, craftable from the start (modded_recipes.lua).
+-- false = off; nothing about them is saved, so it can be changed any time.
+MODDED_RECIPES = true
+
 -- Hold the lift and press E to load a blueprint onto it (free, like creative).
 -- Off by default; /liftblueprints turns it on or off for a save (cheats).
 LIFT_BLUEPRINTS = false

@@ -444,6 +444,21 @@ local function LayoutHasLandmark( map, name )
 	return false
 end
 
+-- A letter and the depth ("B2"), not used on the map yet while there's one left
+local function RandomCode( map, depth )
+	local used = {}
+	for _, other in pairs( map.nodes ) do
+		if other.code then used[other.code] = true end
+	end
+	local free = {}
+	for i = 0, 6 do
+		local code = string.char( 65 + i ) .. depth
+		if not used[code] then free[#free + 1] = code end
+	end
+	if #free > 0 then return free[math.random( #free )] end
+	return string.char( 65 + math.random( 0, 6 ) ) .. depth
+end
+
 -- A new junction from the hand-made map, leading on from `node`. index: its
 -- place among the ways on (the first is never a random dead end).
 local function LayoutJunction( map, node, entry, index )
@@ -456,7 +471,7 @@ local function LayoutJunction( map, node, entry, index )
 		id = id, depth = depth, zoneDepth = zoneDepth, parent = node.id, parents = { node.id }, children = {}, visited = false, scanned = false, layoutId = entry.id,
 		mx = entry.x, my = entry.y,
 		biome = ( entry.biome and ZONE_BIOMES[entry.biome] ) and entry.biome or ZoneBiomeForDepth( zoneDepth ),
-		code = entry.code or ( string.char( 65 + math.random( 0, 6 ) ) .. depth ),
+		code = entry.code or RandomCode( map, depth ),
 		mapName = entry.name or name.name,
 		buildings = entry.buildings and Clamp( entry.buildings, 0, 4 ) or Clamp( name.buildings + math.random( -1, 1 ), MinBuildingsFor( depth ), 4 ),
 	}
@@ -624,7 +639,7 @@ function Game.sv_jmMap( self )
 			RollLiquids( node )
 		end
 		if node.depth > 0 and node.stability == nil then
-			node.code = node.code or ( string.char( 65 + math.random( 0, 6 ) ) .. node.depth )
+			node.code = node.code or RandomCode( map, node.depth )
 			local entry = PickName()
 			node.mapName, node.buildings = node.mapName or entry.name, node.buildings or entry.buildings
 			RollJunction( node )
@@ -690,7 +705,7 @@ function Game.sv_jmGrow( self, node, levels )
 			map.nextId = id + 1
 			local child = {
 				id = id, depth = depth, biome = biome, parent = node.id, children = {}, visited = false, scanned = false,
-				code = string.char( 65 + math.random( 0, 6 ) ) .. depth, mapName = entry.name,
+				code = RandomCode( map, depth ), mapName = entry.name,
 				buildings = Clamp( entry.buildings + math.random( -1, 1 ), MinBuildingsFor( depth ), 4 ),
 			}
 			-- (the first way on is never a dead end, or you'd be stuck)
@@ -1187,6 +1202,8 @@ end
 function Game.sv_jmSend( self, player, mode )
 	local map = self:sv_jmMap()
 	local nodes = {}
+	-- (until the first escape no zone collapses on its own: CreateZone)
+	local calm = not ( self.sv.saved.story and self.sv.saved.story.escaped )
 	local left, where = self:sv_lostOnMap() -- (cars, bags and beacons left out there)
 	for _, node in pairs( map.nodes ) do
 		local known = node.scanned
@@ -1201,6 +1218,7 @@ function Game.sv_jmSend( self, player, mode )
 			noExit = known and JunctionNoExit( node ) or nil, deadEnd = known and node.deadEnd or nil,
 			collapsed = node.collapsed or nil, -- (always shown, scanned or not: you never stumble into one)
 			conditions = known and node.conditions or nil, stability = known and node.stability or nil,
+			stays = known and ( calm or HasCondition( node.conditions or {}, "stable" ) ) or nil, -- never collapses on its own
 			storm = known and node.storm or nil, anomalies = known and node.anomalies or nil,
 			atmosphere = known and node.atmosphere or nil, buildings = known and node.buildings or nil,
 			anchors = known and node.anchors or nil,
@@ -1453,6 +1471,7 @@ function Game.cl_n_junctionMap( self, data )
 		-- Across the whole screen, like the Fabricator (worked out on every open:
 		-- the window may have changed size)
 		WidenHideoutGui( MapGui.json, MapGui.Main, { MapGui.Background, MapGui.Panel }, {} )
+		MapGui.Panel.width = MapGui.Panel.width + SCROLL_PANEL_BAR
 		-- Bars at the right of the header, clear of the title
 		MapGui.Meters.x = math.max( MapGui.Main.width - 2 * METER_COLUMN - 30, 360 )
 		self.cl.jmGui = sm.jsonGui.createGui( { handleKeySetup = "Hideout", name = "Hideout" } )
@@ -1604,7 +1623,7 @@ function Game.cl_jmMeters( self, n, data )
 	end
 	if known then
 		local minutes = math.floor( StabilityToSeconds( n.stability or 0 ) / 60 + 0.5 )
-		row( "STABILITY", n.stability or 0, 100, BarColours.good, "~" .. minutes .. "M" )
+		row( "STABILITY", n.stays and 100 or n.stability or 0, 100, BarColours.good, n.stays and "STABLE" or "~" .. minutes .. "M" )
 		row( "ZONE STORM", n.storm or 0, 4, BarColours.bad, LEVELS[n.storm or 0] )
 		row( "ANOMALIES", n.anomalies or 0, 4, BarColours.bad, LEVELS[n.anomalies or 0] )
 		row( "BUILDINGS", n.buildings or 0, 4, BarColours.info, LEVELS[n.buildings or 0] )
@@ -1855,7 +1874,7 @@ function Game.cl_jmBuild( self )
 	end
 
 	-- The view: map units around the camera, times the zoom
-	local viewW, viewH = gui.Panel.width - 12, gui.Panel.height - 12
+	local viewW, viewH = gui.Panel.width - SCROLL_PANEL_EDGE, gui.Panel.height - 12
 	if not self.cl.jmCam or not self.cl.jmZoom then
 		-- Opened: on where you are, a little ahead
 		local cx, cy = mapPoint( byId[data.current] and data.current or 1 )

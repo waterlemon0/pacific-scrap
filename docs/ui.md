@@ -65,6 +65,8 @@ it fill the screen:
 - It widens the root and the main panel by the spare room (minus a margin),
   makes the `grow` widgets wider by the same amount (the scroll background and
   the canvas panel) and moves the `shift` widgets right (the currency box).
+- A scroll panel keeps 40 units on its right for its bar, and the main panel
+  cuts off what sticks out: `SCROLL_PANEL_BAR` / `SCROLL_PANEL_EDGE` allow for it.
 - It remembers the original sizes, so it can be called **every time the menu
   opens** and adapts if the window was resized.
 

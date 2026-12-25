@@ -368,6 +368,7 @@ function Fabricator.client_onInteract( self, character, state )
 	SetIcon( Gui.Header, sm.uuid.new( ENERGY_ANCHORS[1].uuid ) )
 	-- Across the whole screen (the tree gets the room), like the Route Planner
 	WidenHideoutGui( Gui.json, Gui.MainPanel, { FindWidget( Gui.MainPanel, "ScrollBg" ), Gui.Grid }, { FindWidget( Gui.MainPanel, "Currency" ) } )
+	Gui.Grid.width = Gui.Grid.width + SCROLL_PANEL_BAR
 
 	if self.cl.gui == nil then
 		self.cl.gui = sm.jsonGui.createGui( { handleKeySetup = "Hideout", name = "Hideout" } )
@@ -677,7 +678,7 @@ function Fabricator.cl_buildTree( self )
 	local rows = #list > 0 and maxY - minY + 1 or 0
 
 	-- The view: the tree (unscaled grid units) around a camera, times the zoom
-	local viewW, viewH = Gui.Grid.width - 12, Gui.Grid.height - 12
+	local viewW, viewH = Gui.Grid.width - SCROLL_PANEL_EDGE, Gui.Grid.height - 12
 	local treeW = maxDepth * TREE_COLUMN + NODE_SIZE
 	local treeH = math.max( rows - 1, 0 ) * TREE_ROW + NODE_SIZE
 	if not self.cl.treeCam then

@@ -9,6 +9,12 @@
 local WIDE_GUI_MARGIN = 20 -- units left free on each side
 local Original = {} -- json -> the sizes before widening (not a json key: the game would read it)
 
+-- A scroll panel keeps this much of its right side for its bar, shown or not:
+-- make the panel this much wider, or what's drawn on it is cut off early. The
+-- main panel cuts it off at its own edge too: draw this much less than its width
+SCROLL_PANEL_BAR = 40
+SCROLL_PANEL_EDGE = 80
+
 -- json: the root, main: the main panel. grow: widgets that get wider with it,
 -- shift: widgets that move right with its right edge. Call it every time the
 -- menu opens: it works from the original sizes, so a resized window is fine.

@@ -13,7 +13,9 @@ recipes is saved, except crafts waiting in a Craftbot.
 
 The same as the Workshop custom game
 [Modded Craftbot Recipes](https://github.com/QuestionableM/Modded-Craftbot-Recipes)
-(QuestionableM, MIT licence). We follow its file format; the code is our own. In the part mod's folder:
+(Questionable Mark and Dart Frog, MIT licence). We use its file format and its entry for the
+Wings Mod, and wrote our loader with its source as the reference ([credits](../CREDITS.md)).
+In the part mod's folder:
 
 | File | There | Here |
 |---|---|---|

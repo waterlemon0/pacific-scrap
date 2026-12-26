@@ -172,6 +172,10 @@ directly. They send events:
 Naming convention: `sv_` runs on the server, `cl_` on the client, `_e_` is an
 event from another script, `_n_` is a network call from the other side.
 
+## Credits
+
+What we used from other people's mods: [CREDITS.md](../CREDITS.md).
+
 ## Logs
 
 The game writes a new log every launch to

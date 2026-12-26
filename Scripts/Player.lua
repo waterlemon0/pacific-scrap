@@ -10,6 +10,7 @@ local MAX_LIFT_DISTANCE = 128.0
 
 
 -- Lift blueprints ---------------------------------------------------------------
+-- Adapted from "Developer Mode - Chapter 2!" (gohro2001 and 21Suspect): CREDITS.md.
 -- The survival lift has no blueprint browser. With lift blueprints on
 -- (LIFT_BLUEPRINTS, or /liftblueprints for a save: g_liftBlueprints, the
 -- client's copy g_liftBlueprintsClient, Game.lua), holding the lift and

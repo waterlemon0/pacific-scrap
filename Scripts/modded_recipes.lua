@@ -1,7 +1,8 @@
 -- Recipes from the part mods a save uses, craftable from the start.
 --
 -- Same files as the Workshop custom game "Modded Craftbot Recipes" (by
--- QuestionableM, 2816900681), so a mod made for that one works here unchanged:
+-- Questionable Mark and Dart Frog, 2816900681, MIT), so a mod made for that one works
+-- here unchanged. Written with its source as the reference: see CREDITS.md.
 --   CraftingRecipes/craftbot.json    the Craftbot
 --   CraftingRecipes/workbench.json   its crashed ship's Craftbot; we have none, so also the Craftbot
 --   CraftingRecipes/hideout.json     the hideout: paid in crates = one of the farmers' trades,
@@ -14,7 +15,7 @@
 -- nothing about them is saved. With no such mod active nothing here does anything.
 -- See docs/modded-recipes.md.
 
--- Mods that keep the file somewhere else (Wings Mod)
+-- Mods that keep the file somewhere else (Wings Mod; from Modded Craftbot Recipes)
 local MODDED_CRAFTBOT_PATHS = {
 	["df10d497-a28e-4413-a707-5a07813aec37"] = "/Survival/CraftingRecipes/craftbot.json",
 }
